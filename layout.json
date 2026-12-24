@@ -1,0 +1,678 @@
+{
+  "room": {
+    "w": 1100,
+    "h": 1670
+  },
+  "tables": [
+    {
+      "id": "23485a2c-b1aa-4e5c-a3e8-63fcc2275611",
+      "x": 150,
+      "y": 1540,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "a8433d27-b196-40df-a52b-25da17a2eb48",
+      "x": 150,
+      "y": 1620,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "689b3aa7-7d66-42e8-a5e5-d99fa95d515f",
+      "x": 150,
+      "y": 1460,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "70fd8316-4fd2-4798-b4b4-03afd14d7c98",
+      "x": 150,
+      "y": 1380,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "2429078b-46f1-43f2-9471-7490c9ff72bb",
+      "x": 150,
+      "y": 1300,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "93ce39b1-9001-44e0-b8e7-2ad5e4428928",
+      "x": 150,
+      "y": 1060,
+      "w": 60,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "41959f8a-7c35-46f2-a5d6-eb96fa1a560f",
+      "x": 150,
+      "y": 1220,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "1c2d56ba-3fb4-4ca9-9f76-4f3113974c0b",
+      "x": 150,
+      "y": 1140,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "23cca2bb-72c9-4de2-a1b9-7bf9e35d3f21",
+      "x": 150,
+      "y": 820,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "a2cfe311-fbb7-4782-8b71-c7ce2cc3b438",
+      "x": 150,
+      "y": 980,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "527e3e9e-04a7-4350-b240-1f6fc7a728e9",
+      "x": 150,
+      "y": 900,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "e2587e6f-3e6d-4cce-a1b3-d5c22b89be99",
+      "x": 170,
+      "y": 740,
+      "w": 70,
+      "h": 40,
+      "angle": 122.22274574494489,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "e61647e8-af44-4cc8-8c30-84c6226949b3",
+      "x": 860,
+      "y": 40,
+      "w": 70,
+      "h": 40,
+      "angle": 270,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "586bfa47-6e35-4259-9cdc-18b06e56b637",
+      "x": 290,
+      "y": 630,
+      "w": 70,
+      "h": 40,
+      "angle": 158.03462884853093,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "afd87089-6d9b-438a-8ba0-fe35a773e766",
+      "x": 220,
+      "y": 680,
+      "w": 70,
+      "h": 40,
+      "angle": 133.4744976121089,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "3332a9aa-1236-4fb6-bcc2-d4b95ae4e369",
+      "x": 360,
+      "y": 600,
+      "w": 70,
+      "h": 40,
+      "angle": 162.7445832420855,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "1314eb86-ae06-41fd-83d6-344c974e28ad",
+      "x": 440,
+      "y": 570,
+      "w": 70,
+      "h": 40,
+      "angle": 159.90614134982587,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "48fb5d52-0019-49fb-8262-a7f206a31b95",
+      "x": 510,
+      "y": 530,
+      "w": 70,
+      "h": 40,
+      "angle": 141.40787723435147,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "e148f23d-6580-48b1-b3e6-50bbe08d02c2",
+      "x": 800,
+      "y": 940,
+      "w": 120,
+      "h": 50,
+      "angle": -45.360627490659624,
+      "double": false,
+      "occupants": [
+        {
+          "name": "Глаза",
+          "category": "",
+          "share": 1,
+          "pid": null
+        }
+      ]
+    },
+    {
+      "id": "ad5fa2cf-eba4-401f-b6c9-9201f896fbf5",
+      "x": 860,
+      "y": 680,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "609275bf-e38b-4c19-9c4a-00363a7f836b",
+      "x": 860,
+      "y": 840,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "a2b3cb01-c8b4-4640-ba44-3ff89ed0f0fa",
+      "x": 860,
+      "y": 760,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "a76a2eb4-7628-4975-9bda-6c1cb8faa2bf",
+      "x": 860,
+      "y": 600,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "1efe7daf-a75f-4a7f-a399-eafc5129ff66",
+      "x": 860,
+      "y": 520,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "cfb467c1-b9eb-455a-8ba4-05885705911f",
+      "x": 860,
+      "y": 280,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "6a6178b4-fe73-435a-bda9-fb537a7ac7ed",
+      "x": 860,
+      "y": 440,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "804f25c7-ec7f-4133-8595-ff568bbe77b7",
+      "x": 860,
+      "y": 360,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "b77e7e55-506b-4d81-8395-da59c8229b06",
+      "x": 860,
+      "y": 200,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "9f06f491-0635-425b-b440-16e9d062d071",
+      "x": 860,
+      "y": 120,
+      "w": 70,
+      "h": 40,
+      "angle": 90,
+      "double": false,
+      "occupants": []
+    },
+    {
+      "id": "2e429331-078b-4e67-a9af-a0eb1df5b07d",
+      "x": 670,
+      "y": 1020,
+      "w": 100,
+      "h": 40,
+      "angle": -28.601145988346673,
+      "double": false,
+      "occupants": [
+        {
+          "name": "Кобрина Полина",
+          "category": "3д игрушки",
+          "share": 1,
+          "pid": "c1ed2ecf-d438-43c1-9510-c89fd23feb9e"
+        }
+      ]
+    },
+    {
+      "id": "5cd79a98-b330-4c41-a7b2-4557ce28ff3f",
+      "x": 560,
+      "y": 1080,
+      "w": 70,
+      "h": 30,
+      "angle": 150.8089430389394,
+      "double": false,
+      "occupants": []
+    }
+  ],
+  "walls": [
+    {
+      "id": "c66fc2d4-fc91-40fc-9867-6c7276083ad3",
+      "x1": 10,
+      "y1": 480,
+      "x2": 530,
+      "y2": 480
+    },
+    {
+      "id": "e717bf36-90cf-41ed-8fdb-3367b3ed62cd",
+      "x1": 550,
+      "y1": 1370,
+      "x2": 1050,
+      "y2": 1480
+    },
+    {
+      "id": "53102426-ff18-4544-b9b3-f4f36747455f",
+      "x1": 550,
+      "y1": 1370,
+      "x2": 550,
+      "y2": 1120
+    },
+    {
+      "id": "1521ebee-d7e1-4975-b965-9ffc7e48ca92",
+      "x1": 550,
+      "y1": 1120,
+      "x2": 1050,
+      "y2": 1020
+    },
+    {
+      "id": "40aa43f1-9292-4ce8-979b-d7c09d84a8b4",
+      "x1": 530,
+      "y1": 480,
+      "x2": 530,
+      "y2": 0
+    }
+  ],
+  "fontSize": 22,
+  "participants": [
+    {
+      "pid": "acbe2a32-49ba-4e5a-bbf8-fd67c9de05d3",
+      "num": "1",
+      "name": "Никольская Лина",
+      "category": "украшения",
+      "community": "https://t.me/pink_mouse_help_animals",
+      "notes": "",
+      "tablesCount": 2
+    },
+    {
+      "pid": "ad749857-69b6-4934-9ca0-6b05c9a8db3e",
+      "num": "2",
+      "name": "Наталья Силькевич ( два стола рядом, подруги)",
+      "category": "украшения",
+      "community": "https://vk.ru/moja_prelest2022",
+      "notes": "Силькевич Наталья Владимировна",
+      "tablesCount": 0.5
+    },
+    {
+      "pid": "cdb310f8-502b-40d1-98a4-f17cdce95cbb",
+      "num": "3",
+      "name": "Мария Новикова ( два стола рядом, подруги)",
+      "category": "игрушки интерьерные",
+      "community": "https://vk.ru/mamamaria13",
+      "notes": "Новикова Мария Борисовна Новикова Софья Владимировна",
+      "tablesCount": 0.5
+    },
+    {
+      "pid": "cc26dccf-411c-4134-a6e8-9534b99184ae",
+      "num": "4",
+      "name": "Валентина Зуева( два стола рядом, подруги)",
+      "category": "вязанные игрушки",
+      "community": "https://max.ru/channel_piushik",
+      "notes": "Зуева Валентина Валентиновна Зуева Виктория Георгиевна Садомов Александр Петрович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "1a1245ea-2408-4c2a-b69c-20d07b53c781",
+      "num": "5",
+      "name": "Виктория Попова",
+      "category": "игрушки вязанные",
+      "community": "https://www.instagram.com/victorias.toy?igsh=MWRxcjdhdGlwZTRnNw==",
+      "notes": "Попова Виктория Владимировна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "019a1ca4-d045-40ab-be01-903316b9e8a4",
+      "num": "6",
+      "name": "Ирина Ефимова она делит стол с Ольга Лобынцева свой стол больше принесут!!!!",
+      "category": "Ароматические свечи,",
+      "community": "https://www.wildberries.ru/seller/250024543 \r\n( ссылка на второго мастера) https://vk.ru/contrastcommunity",
+      "notes": "Ермолова Ирина Сергеевна Лобынцева Ольга Николаевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "098cb780-f42a-4dcf-a72d-d5e790b2e615",
+      "num": "7",
+      "name": "Чубатенко Юлия",
+      "category": "вязанные цветы",
+      "community": "https://m.avito.ru/brands/bbf52b84e329b2a279c8a7dcfb0b3074?src=sharing",
+      "notes": "Чубатенко Юлия Алексеевна Самусенко Никита Михайлович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "c1ed2ecf-d438-43c1-9510-c89fd23feb9e",
+      "num": "8",
+      "name": "Кобрина Полина",
+      "category": "3д игрушки",
+      "community": "https://vk.ru/club238320840",
+      "notes": "Кобрина Полина Владиславовна Касумов Риад Заурович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "204ecf20-b602-49af-bb90-6604c5db2c7f",
+      "num": "9",
+      "name": "Кристина М",
+      "category": "вязаные вещи",
+      "community": "https://vk.ru/my_wool_story",
+      "notes": "Мисюра Кристина Владимировна Мисюра Максим Викторович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "2b8140ea-c5b9-4a02-a1d0-dcbb9ece6e36",
+      "num": "10",
+      "name": "Дарья Писарева",
+      "category": "вязанные игрушки",
+      "community": "https://vk.ru/wool_and_hook",
+      "notes": "Писарева Дарья Евгеньевна Писарев Сергей Дмитриевич",
+      "tablesCount": 1
+    },
+    {
+      "pid": "c0c55b80-40d9-412a-a05d-ad58c8b28961",
+      "num": "11",
+      "name": "Любовь Шуткина",
+      "category": "3д, бижу",
+      "community": "https://vk.ru/dekor_3d_m",
+      "notes": "Шуткина Любовь Александровна Шуткин Игнат Андреевич Шуткина Софья Андреевна",
+      "tablesCount": 2
+    },
+    {
+      "pid": "0765cc67-2cbc-4c9c-8225-014e8818606b",
+      "num": "12",
+      "name": "Мандрик Мария",
+      "category": "украшения",
+      "community": "https://vk.ru/pora_tsveteniya",
+      "notes": "Мандрик Мария Антоновна Мандрик Сергей Викторович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "7d41dcda-90af-41c5-8563-1ba2063a7c5f",
+      "num": "13",
+      "name": "Ларичева Татьяна с подругой Светланой",
+      "category": "сумки и декупаж",
+      "community": "https://www.livemaster.ru/moiraboti    \r\nhttps://vk.ru/id346101446",
+      "notes": "Ларичева Татьяна Александровна Куницына Светлана Геннадьевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "a9c866fb-25a3-4d1d-9b06-66669dd2fe76",
+      "num": "14",
+      "name": "Ирина Аспидова",
+      "category": "Украшения из натуральных камней",
+      "community": "https://vk.ru/handmadejewelryirina",
+      "notes": "Аспидова Ирина Викторовна Аспидов Андрей Витальевич",
+      "tablesCount": 1
+    },
+    {
+      "pid": "5f971d0c-1658-461c-800e-2e5beec0df2f",
+      "num": "15",
+      "name": "Ольга",
+      "category": "шапки",
+      "community": "lelik.design",
+      "notes": "",
+      "tablesCount": 1
+    },
+    {
+      "pid": "48dbda49-e36e-41d0-94b9-58fbf3f8b680",
+      "num": "16",
+      "name": "Екатерина Артемьева",
+      "category": "украшения",
+      "community": "https://vk.com/dve_katii",
+      "notes": "Артемьева Екатерина Юрьевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "2f3176c9-d400-449a-ab82-4104b761e570",
+      "num": "17",
+      "name": "Галина Спартаковна",
+      "category": "свечи",
+      "community": "https://vk.ru/club242259607",
+      "notes": "Балановская Галина Александровна Малясов Валерий Сергеевич",
+      "tablesCount": 1
+    },
+    {
+      "pid": "cd74235e-19ac-41b0-9dbc-da4aa1a3766e",
+      "num": "18",
+      "name": "Дмитрий Савин ( В ВК бронировал Сергей Гладков)",
+      "category": "кожа",
+      "community": "https://vk.ru/brdleatherwork",
+      "notes": "Савин Дмитрий Александрович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "1ed224e9-e4ab-4e08-88e5-a15231a1851a",
+      "num": "19",
+      "name": "Людмила Максимов этажерка своя",
+      "category": "домовята/игрушки",
+      "community": "",
+      "notes": "Горностаева Людмила Анатольевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "a80c8dfd-4f37-4505-9278-fc9518b30448",
+      "num": "20",
+      "name": "Анастасия Карпенко( два стола рядом для мамы)",
+      "category": "Украшения",
+      "community": "https://t.me/EGA_studio",
+      "notes": "Карпенко Анастасия Анатольевна Голованова Татьяна Викторовна Гераськина Евгения Анатольевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "9865c329-1ca4-4054-8c73-7cc0f3d56b4a",
+      "num": "21",
+      "name": "Анастасия Карпенко( два стола рядом для мамы)",
+      "category": "Вязаные игрушки",
+      "community": "https://t.me/gtv_toys",
+      "notes": "Карпенко Анастасия Анатольевна Голованова Татьяна Викторовна Гераськина Евгения Анатольевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "56dec902-0061-4b53-ae81-551e757cb5bc",
+      "num": "22",
+      "name": "Елена Лазарева",
+      "category": "макро съёмка радужки",
+      "community": "www.palitravzora.ru",
+      "notes": "Лазарева Елена Владимировна Соболев Артём Евгеньевич",
+      "tablesCount": 1
+    },
+    {
+      "pid": "6a57c3b5-8f0f-498d-a546-fbe87ab55f9f",
+      "num": "23",
+      "name": "Алексей Лохов",
+      "category": "художник",
+      "community": "http://alokhov.artnow.ru",
+      "notes": "Лохов Алексей Юрьевич",
+      "tablesCount": 1
+    },
+    {
+      "pid": "14ad8536-1439-43de-b0ce-55c1bcd2bd40",
+      "num": "24",
+      "name": "Ирина Вершинина",
+      "category": "Украшения и аксессуары",
+      "community": "t.me/meravilya.",
+      "notes": "Вершинина Ирина Леонидовна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "d5b464cf-343e-451b-bf2b-51eed9cf1d46",
+      "num": "25",
+      "name": "Яна Денисова",
+      "category": "Вязаные изделия и макраме",
+      "community": "https://t.me/Dobbyhome",
+      "notes": "Беднякова Яна Сергеевна Карпенко Ирина Владимировна Пискунова Людмила Викторовна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "3a53b289-f6c6-4a11-a64f-352eab284bf7",
+      "num": "26",
+      "name": "Такая Фифа ( Светлана Цепенева)",
+      "category": "Бижутерия",
+      "community": "https://vk.ru/takaya_fifa",
+      "notes": "Цепенева Светлана Викторовна Цепенев Андрей Владимирович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "bc1ba07f-4ea1-4a44-9228-49ef92194ffe",
+      "num": "27",
+      "name": "Кретова Ольга",
+      "category": "украшения",
+      "community": "https://t.me/Tri_sergi",
+      "notes": "Кретова Ольга Александровна Кретов Михаил Александрович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "9e195fd6-8bf4-4bf7-afd5-5c62b5fde2ef",
+      "num": "28",
+      "name": "Ольга Конон",
+      "category": "свечи",
+      "community": "https://vk.ru/vsvechi",
+      "notes": "Конон Ольга Николаевна Конон Марина Николаевна Конон Николай Ростиславович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "0e9e6fc6-7d87-4720-80fa-6b16c5c178e3",
+      "num": "29",
+      "name": "Ольга Мамай",
+      "category": "Деревья с цетрарией",
+      "community": "https://vk.com/living_tree_cetraria",
+      "notes": "",
+      "tablesCount": 1
+    },
+    {
+      "pid": "77710fd6-ff37-439e-86db-78d84f4db3ac",
+      "num": "30",
+      "name": "Tatyana Khruscheva ( перенос с ТС, поэтому сумма",
+      "category": "украшения",
+      "community": "https://t.me/floower_jewelry",
+      "notes": "",
+      "tablesCount": 0.5
+    },
+    {
+      "pid": "2fbe5dfa-b861-4587-8490-767116d7fa43",
+      "num": "31",
+      "name": "Ирина Юшкова( стол с хрущевой",
+      "category": "все подряд",
+      "community": "https://vk.ru/yushkova_ira",
+      "notes": "Юшкова Ирина Олеговна",
+      "tablesCount": 0.5
+    },
+    {
+      "pid": "5bc47fc1-c2a3-48ae-b4ef-ec6dcd6a20ab",
+      "num": "32",
+      "name": "Надежда Черкасова",
+      "category": "Украшения",
+      "community": "https://vk.com/public217673871",
+      "notes": "Черкасова Надежда Алексеевна",
+      "tablesCount": 1
+    },
+    {
+      "pid": "f7b8477e-6e68-4bc2-ac78-e656528a416d",
+      "num": "33",
+      "name": "Гусева Ольга",
+      "category": "украшения",
+      "community": "https://vk.ru/club226071894",
+      "notes": "Гусева Ольга Витальевна Маляров Михаил Михайлович",
+      "tablesCount": 1
+    },
+    {
+      "pid": "35ff7785-6ee2-47c2-8a93-0ef44c9fd4e0",
+      "num": "34",
+      "name": "Татьяна Абрамова",
+      "category": "Ватная игрушка",
+      "community": "https://vk.ru/id896814955",
+      "notes": "Абрамова Татьяна Валентиновна Абрамов Витальный Иванович",
+      "tablesCount": 1
+    }
+  ]
+}
