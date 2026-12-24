@@ -12,7 +12,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Люба украшения",
+          "category": "",
+          "share": 1,
+          "pid": null
+        }
+      ]
     },
     {
       "id": "689b3aa7-7d66-42e8-a5e5-d99fa95d515f",
@@ -22,7 +29,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "люба 3 д",
+          "category": "",
+          "share": 1,
+          "pid": null
+        }
+      ]
     },
     {
       "id": "70fd8316-4fd2-4798-b4b4-03afd14d7c98",
@@ -32,7 +46,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Дмитрий Савин ( В ВК бронировал Сергей Гладков)",
+          "category": "кожа",
+          "share": 1,
+          "pid": "cd74235e-19ac-41b0-9dbc-da4aa1a3766e"
+        }
+      ]
     },
     {
       "id": "2429078b-46f1-43f2-9471-7490c9ff72bb",
@@ -42,7 +63,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "дама дмитрия",
+          "category": "",
+          "share": 1,
+          "pid": null
+        }
+      ]
     },
     {
       "id": "93ce39b1-9001-44e0-b8e7-2ad5e4428928",
@@ -69,7 +97,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Людмила Максимов этажерка своя",
+          "category": "домовята/игрушки",
+          "share": 1,
+          "pid": "1ed224e9-e4ab-4e08-88e5-a15231a1851a"
+        }
+      ]
     },
     {
       "id": "1c2d56ba-3fb4-4ca9-9f76-4f3113974c0b",
@@ -79,7 +114,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Ольга Конон",
+          "category": "свечи",
+          "share": 1,
+          "pid": "9e195fd6-8bf4-4bf7-afd5-5c62b5fde2ef"
+        }
+      ]
     },
     {
       "id": "23cca2bb-72c9-4de2-a1b9-7bf9e35d3f21",
@@ -89,7 +131,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Ирина Вершинина",
+          "category": "Украшения и аксессуары",
+          "share": 1,
+          "pid": "14ad8536-1439-43de-b0ce-55c1bcd2bd40"
+        }
+      ]
     },
     {
       "id": "a2cfe311-fbb7-4782-8b71-c7ce2cc3b438",
@@ -99,7 +148,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "татьяна абрамова ватные игрушки",
+          "category": "",
+          "share": 1,
+          "pid": null
+        }
+      ]
     },
     {
       "id": "527e3e9e-04a7-4350-b240-1f6fc7a728e9",
@@ -109,7 +165,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Ларичева Татьяна с подругой Светланой",
+          "category": "сумки и декупаж",
+          "share": 1,
+          "pid": "7d41dcda-90af-41c5-8563-1ba2063a7c5f"
+        }
+      ]
     },
     {
       "id": "e2587e6f-3e6d-4cce-a1b3-d5c22b89be99",
@@ -119,17 +182,14 @@
       "h": 40,
       "angle": 122.22274574494489,
       "double": false,
-      "occupants": []
-    },
-    {
-      "id": "e61647e8-af44-4cc8-8c30-84c6226949b3",
-      "x": 960,
-      "y": 40,
-      "w": 70,
-      "h": 40,
-      "angle": 270,
-      "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Яна Денисова",
+          "category": "Вязаные изделия и макраме",
+          "share": 1,
+          "pid": "d5b464cf-343e-451b-bf2b-51eed9cf1d46"
+        }
+      ]
     },
     {
       "id": "586bfa47-6e35-4259-9cdc-18b06e56b637",
@@ -139,7 +199,14 @@
       "h": 40,
       "angle": 158.03462884853093,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "галина спартаковна свечи",
+          "category": "",
+          "share": 1,
+          "pid": null
+        }
+      ]
     },
     {
       "id": "afd87089-6d9b-438a-8ba0-fe35a773e766",
@@ -149,7 +216,14 @@
       "h": 40,
       "angle": 133.4744976121089,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Лохов",
+          "category": "художник",
+          "share": 1,
+          "pid": null
+        }
+      ]
     },
     {
       "id": "3332a9aa-1236-4fb6-bcc2-d4b95ae4e369",
@@ -159,7 +233,14 @@
       "h": 40,
       "angle": 162.7445832420855,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Tatyana Khruscheva ( перенос с ТС, поэтому сумма",
+          "category": "украшения",
+          "share": 0.5,
+          "pid": "77710fd6-ff37-439e-86db-78d84f4db3ac"
+        }
+      ]
     },
     {
       "id": "e148f23d-6580-48b1-b3e6-50bbe08d02c2",
@@ -186,7 +267,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Ирина Ефимова она делит стол с Ольга Лобынцева свой стол больше принесут!!!!",
+          "category": "Ароматические свечи,",
+          "share": 1,
+          "pid": "019a1ca4-d045-40ab-be01-903316b9e8a4"
+        }
+      ]
     },
     {
       "id": "609275bf-e38b-4c19-9c4a-00363a7f836b",
@@ -196,7 +284,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Такая Фифа ( Светлана Цепенева)",
+          "category": "Бижутерия",
+          "share": 1,
+          "pid": "3a53b289-f6c6-4a11-a64f-352eab284bf7"
+        }
+      ]
     },
     {
       "id": "a2b3cb01-c8b4-4640-ba44-3ff89ed0f0fa",
@@ -206,7 +301,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Виктория Попова",
+          "category": "игрушки вязанные",
+          "share": 1,
+          "pid": "1a1245ea-2408-4c2a-b69c-20d07b53c781"
+        }
+      ]
     },
     {
       "id": "a76a2eb4-7628-4975-9bda-6c1cb8faa2bf",
@@ -256,7 +358,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Ирина Юшкова( стол с хрущевой",
+          "category": "все подряд",
+          "share": 0.5,
+          "pid": "2fbe5dfa-b861-4587-8490-767116d7fa43"
+        }
+      ]
     },
     {
       "id": "6a6178b4-fe73-435a-bda9-fb537a7ac7ed",
@@ -266,7 +375,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Надежда Черкасова",
+          "category": "Украшения",
+          "share": 1,
+          "pid": "5bc47fc1-c2a3-48ae-b4ef-ec6dcd6a20ab"
+        }
+      ]
     },
     {
       "id": "804f25c7-ec7f-4133-8595-ff568bbe77b7",
@@ -276,7 +392,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Анастасия Карпенко( два стола рядом для мамы)",
+          "category": "Вязаные игрушки",
+          "share": 1,
+          "pid": "9865c329-1ca4-4054-8c73-7cc0f3d56b4a"
+        }
+      ]
     },
     {
       "id": "b77e7e55-506b-4d81-8395-da59c8229b06",
@@ -286,7 +409,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Гусева Ольга",
+          "category": "украшения",
+          "share": 1,
+          "pid": "f7b8477e-6e68-4bc2-ac78-e656528a416d"
+        }
+      ]
     },
     {
       "id": "9f06f491-0635-425b-b440-16e9d062d071",
@@ -296,7 +426,14 @@
       "h": 40,
       "angle": 90,
       "double": false,
-      "occupants": []
+      "occupants": [
+        {
+          "name": "Ольга Мамай",
+          "category": "Деревья с цетрарией",
+          "share": 1,
+          "pid": "0e9e6fc6-7d87-4720-80fa-6b16c5c178e3"
+        }
+      ]
     },
     {
       "id": "2e429331-078b-4e67-a9af-a0eb1df5b07d",
@@ -329,6 +466,23 @@
           "category": "вязанные цветы",
           "share": 1,
           "pid": "098cb780-f42a-4dcf-a72d-d5e790b2e615"
+        }
+      ]
+    },
+    {
+      "id": "1a977a1f-b5a0-41b5-b3b0-9bff4faf0a22",
+      "x": 950,
+      "y": 40,
+      "w": 60,
+      "h": 40,
+      "angle": 0,
+      "double": false,
+      "occupants": [
+        {
+          "name": "Ольга",
+          "category": "шапки",
+          "share": 1,
+          "pid": "5f971d0c-1658-461c-800e-2e5beec0df2f"
         }
       ]
     }
