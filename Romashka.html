@@ -2,12 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Редактор расстановки столов</title>
 <meta name="description" content="Интерактивный редактор расстановки столов: план помещения, столы, стены, назначение участников из XLSX/CSV, экспорт в PNG (A4) и JSON.">
 <meta property="og:title" content="Редактор расстановки столов">
 <meta property="og:description" content="Планирование рассадки: столы, стены, участники, экспорт в PNG и JSON.">
 <meta property="og:type" content="website">
+<meta name="theme-color" content="#4a90e2">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🪑</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -17,6 +18,8 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: #eef1f5; display: flex; flex-direction: column;
     color: #2a3542; overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   #projectBar {
@@ -55,6 +58,8 @@
   #toolbar .danger:hover { background: #ffe0e0; }
   #toolbar .export { background: #eaf4ff; border-color: #a9cdf5; color: #2a5f9e; }
   #toolbar .export:hover { background: #d6eaff; }
+  #toolbar .print { background: #eafaf0; border-color: #a9ddc0; color: #1e6b45; }
+  #toolbar .print:hover { background: #d4f0e0; }
   #toolbar button:disabled { opacity: .4; cursor: default; }
   #toolbar button:disabled:hover { background: #fff; }
   #selInfo {
@@ -101,9 +106,11 @@
   }
   #panelTabs button:hover { background: #eef4fb; }
   #panelTabs button.active { background: #fff; color: #2a3542; border-bottom-color: #4a90e2; font-weight: 600; }
+  #panelCloseMobile { display: none; }
 
   #panelBody {
     flex: 1; overflow-y: auto; padding: 14px;
+    -webkit-overflow-scrolling: touch;
   }
   .sec { margin-bottom: 18px; }
   .sec h3 {
@@ -254,6 +261,231 @@
   .gh-modal button { padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; border: 1px solid #c3ccd8; background: #fff; font-family: inherit; }
   .gh-modal button.primary { background: #4a90e2; color: #fff; border-color: #4a90e2; }
   .gh-modal button.primary:hover { background: #3b7dd0; }
+
+  /* Zoom controls */
+  #zoomControls {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: rgba(255,255,255,0.96);
+    border: 1px solid #d8dee6;
+    border-radius: 10px;
+    padding: 4px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.14);
+    font-family: inherit;
+  }
+  #zoomControls button {
+    width: 40px; height: 40px;
+    border: none; border-radius: 6px;
+    background: #f7f9fc; cursor: pointer;
+    font-size: 18px; color: #2a3542;
+    line-height: 1; padding: 0;
+    font-family: inherit;
+  }
+  #zoomControls button:hover { background: #e8eef5; }
+  #zoomControls button:active { background: #d8e0eb; }
+  #zoomLabel {
+    font-size: 11px; color: #6a7a8c;
+    text-align: center; padding: 2px 0;
+    font-weight: 600;
+  }
+
+  /* Panel toggle button (only mobile) */
+  #panelToggle {
+    display: none;
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    z-index: 45;
+    padding: 12px 20px;
+    border-radius: 24px;
+    background: #4a90e2;
+    color: #fff;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    box-shadow: 0 4px 16px rgba(74,144,226,.4);
+    cursor: pointer;
+  }
+  #panelToggle:active { transform: scale(0.97); }
+
+  /* Name input */
+  #nameInput {
+    position: absolute;
+    display: none;
+    width: 140px;
+    padding: 5px 8px;
+    border: 1px solid #4a90e2;
+    border-radius: 5px;
+    font-size: 13px;
+    font-family: inherit;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    outline: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,.18);
+    text-align: center;
+    font-weight: 600;
+  }
+
+  /* Print area — hidden on screen */
+  #printArea { display: none; }
+
+  /* ---------- MOBILE ---------- */
+  @media (max-width: 768px) {
+    #projectBar {
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 6px 8px;
+      gap: 4px;
+    }
+    #projectBar::-webkit-scrollbar { display: none; }
+    #projectBar .lbl { flex-shrink: 0; }
+    #projectBar select { min-width: 130px; font-size: 14px; flex-shrink: 0; }
+    #projectBar button { flex-shrink: 0; padding: 8px 11px; font-size: 13px; }
+    #projectBar .meta { display: none; }
+    #projectBar .gh-sep { flex-shrink: 0; }
+
+    #toolbar {
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 6px 8px;
+      gap: 4px;
+    }
+    #toolbar::-webkit-scrollbar { display: none; }
+    #toolbar button {
+      flex-shrink: 0;
+      padding: 10px 12px;
+      font-size: 13px;
+      min-height: 44px;
+    }
+    #toolbar .sep { flex-shrink: 0; }
+    #selInfo { flex-shrink: 0; }
+
+    #main { position: relative; }
+    #canvasWrap {
+      position: absolute;
+      inset: 0;
+      padding: 0;
+    }
+    #cv { border-radius: 0; box-shadow: none; }
+
+    /* Panel — bottom sheet */
+    #panel {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      width: auto;
+      height: 65vh;
+      max-height: 500px;
+      border-left: none;
+      border-top: 1px solid #d8dee6;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -4px 24px rgba(0,0,0,.18);
+      transform: translateY(100%);
+      transition: transform .28s cubic-bezier(.4,0,.2,1);
+      z-index: 40;
+      will-change: transform;
+    }
+    #panel.open { transform: translateY(0); }
+
+    #panelTabs {
+      position: relative;
+      padding-right: 44px;
+      border-radius: 16px 16px 0 0;
+      overflow: hidden;
+    }
+    #panelTabs button[data-tab] {
+      padding: 14px 10px;
+      font-size: 14px;
+    }
+    #panelCloseMobile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: absolute;
+      right: 0; top: 0; bottom: 0;
+      width: 44px;
+      background: transparent;
+      border: none;
+      font-size: 24px;
+      color: #7b8a9c;
+      cursor: pointer;
+      font-family: inherit;
+      padding: 0;
+      line-height: 1;
+    }
+    #panelCloseMobile:active { background: #eef4fb; }
+
+    #panelBody { padding: 12px; padding-bottom: 20px; }
+
+    /* Inputs — 16px to prevent iOS zoom on focus */
+    .sec input[type=text], .sec input[type=number] {
+      font-size: 16px;
+      padding: 8px 10px;
+      width: 130px;
+    }
+    .sec input.wide { width: 160px; }
+    .sec label { font-size: 14px; }
+    .p-search { font-size: 16px; padding: 10px 12px; }
+    .p-load-row button { font-size: 14px; padding: 12px; }
+    .del-btn { font-size: 14px; padding: 12px; }
+    .add-occ-btn { font-size: 14px; padding: 12px; }
+    #nameInput { font-size: 16px; padding: 8px 10px; width: 160px; }
+
+    /* Zoom controls smaller */
+    #zoomControls { bottom: 12px; left: 12px; }
+    #zoomControls button { width: 44px; height: 44px; font-size: 20px; }
+
+    /* Panel toggle */
+    #panelToggle { display: block; }
+    body.panel-open #panelToggle { display: none; }
+
+    /* Prevent overscroll bounce on body */
+    body { overscroll-behavior: none; }
+
+    /* Modal adjustments */
+    .csv-modal .box { padding: 16px; }
+    .gh-modal .box { padding: 16px; }
+  }
+
+  /* Print */
+  @media print {
+    @page { size: A4 portrait; margin: 0; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 210mm !important;
+      height: 297mm !important;
+      background: #fff !important;
+      overflow: hidden !important;
+      display: block !important;
+    }
+    body > *:not(#printArea) { display: none !important; }
+    #zoomControls, #panelToggle { display: none !important; }
+    #printArea {
+      display: block !important;
+      width: 210mm !important;
+      height: 297mm !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      page-break-after: avoid;
+      page-break-inside: avoid;
+    }
+    #printArea img {
+      width: 210mm !important;
+      height: 297mm !important;
+      display: block !important;
+      object-fit: contain;
+    }
+  }
 </style>
 </head>
 <body>
@@ -292,6 +524,7 @@
   <button id="btnImportJSON">JSON ↑</button>
   <button id="btnPrintPreview">📐 A4</button>
   <button id="btnExportPNG" class="export">📷 PNG (A4 книжн.)</button>
+  <button id="btnPrint" class="print">🖨 Печать</button>
   <span id="selInfo"></span>
 </div>
 
@@ -304,10 +537,20 @@
     <div id="panelTabs">
       <button data-tab="props" class="active">Свойства</button>
       <button data-tab="participants">Участники</button>
+      <button id="panelCloseMobile" title="Закрыть">×</button>
     </div>
     <div id="panelBody"></div>
   </aside>
 </div>
+
+<div id="zoomControls">
+  <button id="btnZoomIn" title="Увеличить">＋</button>
+  <button id="btnZoomOut" title="Уменьшить">−</button>
+  <button id="btnZoomFit" title="Поместить всё">⛶</button>
+  <span id="zoomLabel">100%</span>
+</div>
+
+<button id="panelToggle">☰ Свойства</button>
 
 <script>
 (function () {
@@ -331,19 +574,24 @@
 
   const cv = document.getElementById('cv');
   const ctx = cv.getContext('2d');
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
-  nameInput.placeholder = 'Имя гостя...';
-  nameInput.style.cssText = 'position:absolute;display:none;width:140px;padding:5px 8px;border:1px solid #4a90e2;border-radius:5px;font-size:13px;font-family:inherit;transform:translate(-50%,-50%);z-index:10;outline:none;box-shadow:0 3px 10px rgba(0,0,0,.18);text-align:center;font-weight:600;';
-  document.getElementById('canvasWrap').appendChild(nameInput);
-
+  const canvasWrap = document.getElementById('canvasWrap');
+  const panelEl = document.getElementById('panel');
   const panelBody = document.getElementById('panelBody');
   const panelTabs = document.getElementById('panelTabs');
+  const panelToggle = document.getElementById('panelToggle');
+  const panelCloseMobile = document.getElementById('panelCloseMobile');
   const selInfo = document.getElementById('selInfo');
   const layoutSelect = document.getElementById('layoutSelect');
   const projectMeta = document.getElementById('projectMeta');
   const assignBanner = document.getElementById('assignBanner');
+  const zoomLabel = document.getElementById('zoomLabel');
   const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.id = 'nameInput';
+  nameInput.placeholder = 'Имя гостя...';
+  canvasWrap.appendChild(nameInput);
 
   let projects, state;
   let selection = { tables: new Set(), walls: new Set() };
@@ -360,6 +608,15 @@
   let participantFilter = 'all';
   let bannerTimeout = null;
 
+  let viewZoom = 1;
+
+  // Multi-touch / pinch
+  const activePointers = new Map();
+  let pinchState = null;
+
+  // Double-tap detection (mobile)
+  let lastTapInfo = null;
+
   const uid = () => (crypto && crypto.randomUUID)
     ? crypto.randomUUID()
     : ('id' + Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -368,6 +625,61 @@
   const snapPt = p => ({ x: snapVal(p.x), y: snapVal(p.y) });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const escapeAttr = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  function isMobile() {
+    return window.matchMedia('(max-width: 768px)').matches;
+  }
+  function isTouchDevice() {
+    return window.matchMedia('(pointer: coarse)').matches;
+  }
+
+  // ---------- Zoom ----------
+  function applyViewZoom() {
+    const natW = state.room.w + PAD * 2;
+    const natH = state.room.h + PAD * 2;
+    cv.style.width = (natW * viewZoom) + 'px';
+    cv.style.height = (natH * viewZoom) + 'px';
+    if (zoomLabel) zoomLabel.textContent = Math.round(viewZoom * 100) + '%';
+  }
+
+  function setViewZoom(z) {
+    z = Math.max(0.08, Math.min(4, z));
+    if (Math.abs(z - viewZoom) < 0.001) return;
+    viewZoom = z;
+    applyViewZoom();
+  }
+
+  function fitToScreen() {
+    const rect = canvasWrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const natW = state.room.w + PAD * 2;
+    const natH = state.room.h + PAD * 2;
+    const z = Math.min(rect.width / natW, rect.height / natH);
+    viewZoom = Math.max(0.08, Math.min(4, z));
+    applyViewZoom();
+    // Center the canvas
+    const cssW = natW * viewZoom;
+    const cssH = natH * viewZoom;
+    canvasWrap.scrollLeft = Math.max(0, (cssW - rect.width) / 2);
+    canvasWrap.scrollTop = Math.max(0, (cssH - rect.height) / 2);
+  }
+
+  // ---------- Panel (mobile bottom sheet) ----------
+  function openPanel() {
+    panelEl.classList.add('open');
+    document.body.classList.add('panel-open');
+  }
+  function closePanel() {
+    panelEl.classList.remove('open');
+    document.body.classList.remove('panel-open');
+  }
+  panelToggle.addEventListener('click', openPanel);
+  panelCloseMobile.addEventListener('click', closePanel);
+
+  // ---------- Zoom buttons ----------
+  document.getElementById('btnZoomIn').addEventListener('click', () => setViewZoom(viewZoom * 1.25));
+  document.getElementById('btnZoomOut').addEventListener('click', () => setViewZoom(viewZoom / 1.25));
+  document.getElementById('btnZoomFit').addEventListener('click', fitToScreen);
 
   // ---------- Данные ----------
   function defaultLayout() {
@@ -586,7 +898,6 @@
     c.restore();
   }
 
-  // ---------- Слоты и лейблы ----------
   function getTableSlotsLocal(t) {
     const occ = t.occupants;
     if (!occ || occ.length === 0) return [];
@@ -618,8 +929,6 @@
     return { x: t.x + lx * c - ly * s, y: t.y + lx * s + ly * c };
   }
 
-  // Одна строка текста с белой обводкой (читается на любом фоне и в Ч/Б печати,
-  // в т.ч. когда два лейбла накладываются друг на друга).
   function drawTextLine(c, text, x, y, size, weight, color) {
     c.font = weight + ' ' + size + 'px system-ui, sans-serif';
     c.textAlign = 'center';
@@ -632,8 +941,6 @@
     c.fillText(text, x, y);
   }
 
-  // Лейбл жильца — «имя» сверху, «категория» снизу, по центру (cx, cy).
-  // Никакой обрезки, никакого уменьшения — полный размер.
   function drawOccupantLabel(c, occ, cx, cy, nameSize, catSize) {
     const n = (occ.name || '').trim();
     const cat = (occ.category || '').trim();
@@ -653,9 +960,6 @@
     }
   }
 
-  // Имена — ПОВЕРХ стола (оверлей на поверхности), горизонтально, в мировых координатах.
-  // 1 жилец → центр стола. 2 → центр левой/правой половины.
-  // 3+ → столбиком по центру стола (слоты из getTableSlotsLocal).
   function drawTableContent(c, t) {
     const occ = t.occupants;
     if (!occ || occ.length === 0) return;
@@ -820,10 +1124,10 @@
     const W = Math.round((state.room.w + PAD * 2) * DPR);
     const H = Math.round((state.room.h + PAD * 2) * DPR);
     if (cv.width !== W || cv.height !== H) {
-      cv.width = W; cv.height = H;
-      cv.style.width = (state.room.w + PAD * 2) + 'px';
-      cv.style.height = (state.room.h + PAD * 2) + 'px';
+      cv.width = W;
+      cv.height = H;
     }
+    applyViewZoom();
   }
 
   function render() {
@@ -1095,7 +1399,7 @@
     const btn = e.target.closest('button[data-tab]');
     if (!btn) return;
     panelTab = btn.dataset.tab;
-    [...panelTabs.querySelectorAll('button')].forEach(b => b.classList.toggle('active', b === btn));
+    [...panelTabs.querySelectorAll('button[data-tab]')].forEach(b => b.classList.toggle('active', b === btn));
     renderPanel();
   });
 
@@ -1118,10 +1422,10 @@
         '• Клик по столу — выбрать. <b>Shift+клик</b> — добавить в выделение.<br>' +
         '• Тянуть по пустому — рамка выделения.<br>' +
         '• <b>Двойной клик</b> по столу — вписать имя.<br>' +
+        '• На телефоне: <b>двойной тап</b> по столу — вписать имя, <b>двумя пальцами</b> — зум и панорама.<br>' +
         '• Вкладка <b>«Участники»</b> — загрузить список и назначать столы.<br>' +
         '• <span class="kbd">Ctrl+C</span>/<span class="kbd">Ctrl+V</span> — копировать/вставить.<br>' +
-        '• <span class="kbd">Ctrl+A</span> — выделить всё, <span class="kbd">Delete</span> — удалить.<br>' +
-        '• Имена рисуются <b>поверх стола</b> и не обрезаются.' +
+        '• <span class="kbd">Ctrl+A</span> — выделить всё, <span class="kbd">Delete</span> — удалить.' +
         '</div></div>';
     } else if (nT === 1 && nW === 0) {
       const t = getTable([...selection.tables][0]);
@@ -1397,7 +1701,6 @@
     if (del) del.addEventListener('click', deleteSelected);
   }
 
-  // ---------- Панель: участники ----------
   function renderParticipantsPanel() {
     let html = '';
 
@@ -1645,8 +1948,10 @@
 
   function openNameEditor(t) {
     nameInput.value = t.occupants[0] ? t.occupants[0].name : '';
-    nameInput.style.left = (cv.offsetLeft + PAD + t.x) + 'px';
-    nameInput.style.top = (cv.offsetTop + PAD + t.y) + 'px';
+    const px = (t.x + PAD) * viewZoom;
+    const py = (t.y + PAD) * viewZoom;
+    nameInput.style.left = (cv.offsetLeft + px) + 'px';
+    nameInput.style.top = (cv.offsetTop + py) + 'px';
     nameInput.style.display = 'block';
     editingTableId = t.id;
     setTimeout(() => { nameInput.focus(); nameInput.select(); }, 0);
@@ -1670,9 +1975,18 @@
     nameInput.style.display = 'none';
   });
 
+  // ---------- Координаты ----------
+  // Учитывает viewZoom (CSS-размер канвы отличается от natural size).
   function toWorld(e) {
     const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left - PAD, y: e.clientY - r.top - PAD };
+    const natW = state.room.w + PAD * 2;
+    const natH = state.room.h + PAD * 2;
+    const scaleX = natW / r.width;
+    const scaleY = natH / r.height;
+    return {
+      x: (e.clientX - r.left) * scaleX - PAD,
+      y: (e.clientY - r.top) * scaleY - PAD
+    };
   }
 
   function startMoveDrag(p, clickedTableId, clickedWallId) {
@@ -1686,7 +2000,45 @@
     };
   }
 
+  function rollbackDrag() {
+    if (!drag) return;
+    if (drag.type === 'move') {
+      for (const it of drag.tables) { const t = getTable(it.id); if (t) { t.x = it.sx; t.y = it.sy; } }
+      for (const it of drag.walls) { const w = getWall(it.id); if (w) { w.x1 = it.sx1; w.y1 = it.sy1; w.x2 = it.sx2; w.y2 = it.sy2; } }
+    } else if (drag.type === 'rotate') {
+      const t = getTable(drag.id); if (t) t.angle = drag.startAngle;
+    } else if (drag.type === 'wall') {
+      pendingWall = null;
+    }
+    drag = null;
+    pendingWall = null;
+  }
+
+  // ---------- Указатель ----------
   function onDown(e) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger pinch
+    if (activePointers.size === 2) {
+      rollbackDrag();
+      const pointers = [...activePointers.values()];
+      const p1 = pointers[0], p2 = pointers[1];
+      const d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const cx = (p1.x + p2.x) / 2;
+      const cy = (p1.y + p2.y) / 2;
+      pinchState = {
+        startDist: d,
+        startZoom: viewZoom,
+        startCX: cx, startCY: cy,
+        startSL: canvasWrap.scrollLeft,
+        startST: canvasWrap.scrollTop
+      };
+      render();
+      e.preventDefault();
+      return;
+    }
+    if (activePointers.size > 2) return;
+
     if (e.button !== 0) return;
     e.preventDefault();
     const p = toWorld(e);
@@ -1707,7 +2059,7 @@
 
     if (selection.tables.size === 1) {
       const t = getTable([...selection.tables][0]);
-      if (t && dist(p, rotateHandleWorld(t)) <= 15) {
+      if (t && dist(p, rotateHandleWorld(t)) <= 15 / Math.max(0.4, viewZoom)) {
         drag = { type: 'rotate', id: t.id, startAngle: t.angle, startMouse: Math.atan2(p.y - t.y, p.x - t.x) * 180 / Math.PI };
         return;
       }
@@ -1715,6 +2067,13 @@
 
     const t = hitTable(p.x, p.y);
     if (t) {
+      // Double-tap on mobile — check before starting a move drag
+      if (isMobile() && tool === 'select' && lastTapInfo
+          && lastTapInfo.tableId === t.id
+          && performance.now() - lastTapInfo.time < 400) {
+        drag = { type: 'potential-double-tap', id: t.id, startCX: e.clientX, startCY: e.clientY };
+        return;
+      }
       if (e.shiftKey) {
         if (selection.tables.has(t.id)) selection.tables.delete(t.id);
         else selection.tables.add(t.id);
@@ -1745,7 +2104,38 @@
   }
 
   function onMove(e) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Pinch
+    if (pinchState && activePointers.size >= 2) {
+      const pointers = [...activePointers.values()];
+      const p1 = pointers[0], p2 = pointers[1];
+      const d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const newZoom = Math.max(0.08, Math.min(4, pinchState.startZoom * d / pinchState.startDist));
+      viewZoom = newZoom;
+      applyViewZoom();
+
+      // Keep start center anchored to same world point
+      const rect = canvasWrap.getBoundingClientRect();
+      const startRelX = pinchState.startCX - rect.left;
+      const startRelY = pinchState.startCY - rect.top;
+      const worldX = (startRelX + pinchState.startSL) / pinchState.startZoom;
+      const worldY = (startRelY + pinchState.startST) / pinchState.startZoom;
+
+      const curCX = (p1.x + p2.x) / 2;
+      const curCY = (p1.y + p2.y) / 2;
+      const curRelX = curCX - rect.left;
+      const curRelY = curCY - rect.top;
+
+      canvasWrap.scrollLeft = Math.max(0, worldX * newZoom - curRelX);
+      canvasWrap.scrollTop = Math.max(0, worldY * newZoom - curRelY);
+
+      e.preventDefault();
+      return;
+    }
+
     if (!drag) return;
+    if (drag.type === 'potential-double-tap') return; // wait for pointerup
     e.preventDefault();
     const p = toWorld(e);
 
@@ -1776,8 +2166,35 @@
     }
   }
 
-  function onUp() {
+  function onUp(e) {
+    activePointers.delete(e.pointerId);
+
+    if (pinchState) {
+      if (activePointers.size < 2) {
+        pinchState = null;
+        return;
+      }
+    }
+
     if (!drag) return;
+
+    if (drag.type === 'potential-double-tap') {
+      const dx = e.clientX - drag.startCX;
+      const dy = e.clientY - drag.startCY;
+      if (Math.hypot(dx, dy) < 18) {
+        // Confirmed double tap
+        const t = getTable(drag.id);
+        if (t) {
+          clearSelection();
+          selection.tables.add(t.id);
+          render(); renderPanel();
+          openNameEditor(t);
+        }
+      }
+      lastTapInfo = null;
+      drag = null;
+      return;
+    }
 
     if (drag.type === 'wall') {
       pendingWall = null;
@@ -1799,22 +2216,38 @@
           if ((w.x1 >= x1 && w.x1 <= x2 && w.y1 >= y1 && w.y1 <= y2) ||
               (w.x2 >= x1 && w.x2 <= x2 && w.y2 >= y1 && w.y2 <= y2)) selection.walls.add(w.id);
       }
+      lastTapInfo = null;
       drag = null; render(); renderPanel(); return;
     }
 
     if (drag.type === 'move') {
-      if (drag.moved) pushHistory();
-      else {
-        if (drag.clickedTableId && (selection.tables.size > 1 || selection.walls.size > 0)) {
-          clearSelection(); selection.tables.add(drag.clickedTableId);
-        } else if (drag.clickedWallId && (selection.walls.size > 1 || selection.tables.size > 0)) {
-          clearSelection(); selection.walls.add(drag.clickedWallId);
+      if (drag.moved) {
+        pushHistory();
+        lastTapInfo = null;
+      } else {
+        // Tap
+        if (drag.clickedTableId) {
+          const t = getTable(drag.clickedTableId);
+          if (t && isMobile() && tool === 'select') {
+            lastTapInfo = { time: performance.now(), tableId: t.id };
+          }
+          if (selection.tables.size > 1 || selection.walls.size > 0) {
+            clearSelection(); selection.tables.add(drag.clickedTableId);
+          }
+        } else if (drag.clickedWallId) {
+          if (selection.walls.size > 1 || selection.tables.size > 0) {
+            clearSelection(); selection.walls.add(drag.clickedWallId);
+          }
+          lastTapInfo = null;
+        } else {
+          lastTapInfo = null;
         }
       }
       drag = null; render(); renderPanel(); return;
     }
 
     if (drag.type === 'rotate') pushHistory();
+    lastTapInfo = null;
     drag = null; render(); renderPanel();
   }
 
@@ -1841,13 +2274,8 @@
     if (e.key === 'Escape') {
       if (assignMode) { cancelAssign(); return; }
       if (drag) {
-        if (drag.type === 'move') {
-          for (const it of drag.tables) { const t = getTable(it.id); if (t) { t.x = it.sx; t.y = it.sy; } }
-          for (const it of drag.walls) { const w = getWall(it.id); if (w) { w.x1 = it.sx1; w.y1 = it.sy1; w.x2 = it.sx2; w.y2 = it.sy2; } }
-        } else if (drag.type === 'rotate') {
-          const t = getTable(drag.id); if (t) t.angle = drag.startAngle;
-        } else if (drag.type === 'wall') pendingWall = null;
-        drag = null; render(); renderPanel(); return;
+        rollbackDrag();
+        render(); renderPanel(); return;
       }
       if (tool === 'wall') setTool('select');
       clearSelection(); render(); renderPanel(); return;
@@ -1925,7 +2353,8 @@
     inp.click();
   });
 
-  function exportPNG() {
+  // ---------- Общий рендер A4 300 DPI ----------
+  function renderCleanA4Canvas() {
     const off = document.createElement('canvas');
     off.width = A4_EXPORT_W;
     off.height = A4_EXPORT_H;
@@ -1951,7 +2380,11 @@
     octx.strokeRect(lw / 2, lw / 2, state.room.w - lw, state.room.h - lw);
 
     octx.restore();
+    return off;
+  }
 
+  function exportPNG() {
+    const off = renderCleanA4Canvas();
     off.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1966,6 +2399,38 @@
   }
   document.getElementById('btnExportPNG').addEventListener('click', exportPNG);
 
+  // ---------- Печать ----------
+  function printLayout() {
+    const off = renderCleanA4Canvas();
+    const dataUrl = off.toDataURL('image/png');
+
+    let printArea = document.getElementById('printArea');
+    if (!printArea) {
+      printArea = document.createElement('div');
+      printArea.id = 'printArea';
+      document.body.appendChild(printArea);
+    }
+
+    printArea.innerHTML = '';
+    const img = document.createElement('img');
+    img.alt = 'Раскладка столов';
+    img.src = dataUrl;
+    printArea.appendChild(img);
+
+    const doPrint = () => {
+      try { window.print(); }
+      catch (e) { alert('Не удалось открыть диалог печати: ' + e.message); }
+    };
+
+    if (img.complete) setTimeout(doPrint, 80);
+    else {
+      img.onload = () => setTimeout(doPrint, 80);
+      img.onerror = () => doPrint();
+    }
+  }
+  document.getElementById('btnPrint').addEventListener('click', printLayout);
+
+  // ---------- Проекты ----------
   function renderProjectBar() {
     layoutSelect.innerHTML = '';
     for (const id in projects.layouts) {
@@ -1990,6 +2455,7 @@
     history = [snapshot()]; histIdx = 0;
     layoutSelect.value = id;
     render(); renderPanel(); renderProjectBar(); save();
+    if (isMobile()) fitToScreen();
   }
 
   function newLayout() {
@@ -2005,6 +2471,7 @@
     clearSelection(); cancelAssign();
     history = [snapshot()]; histIdx = 0;
     renderProjectBar(); render(); renderPanel(); save();
+    if (isMobile()) fitToScreen();
   }
 
   function renameLayout() {
@@ -2027,6 +2494,7 @@
     clearSelection(); cancelAssign();
     history = [snapshot()]; histIdx = 0;
     renderProjectBar(); render(); renderPanel(); save();
+    if (isMobile()) fitToScreen();
   }
 
   layoutSelect.addEventListener('change', () => switchLayout(layoutSelect.value));
@@ -2180,6 +2648,7 @@
         history = [snapshot()];
         histIdx = 0;
         render(); renderPanel(); save();
+        if (isMobile()) fitToScreen();
       } else {
         const id = uid();
         const name = 'Из репо ' + new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -2191,6 +2660,7 @@
         history = [snapshot()];
         histIdx = 0;
         renderProjectBar(); render(); renderPanel(); save();
+        if (isMobile()) fitToScreen();
       }
       alert('✓ Загружено: ' + d.tables.length + ' столов, ' + (d.participants.length || 0) + ' участников.');
     } catch (e) {
@@ -2293,6 +2763,11 @@
     render();
     renderPanel();
     save();
+
+    // Auto-fit on mobile
+    if (isMobile()) {
+      setTimeout(fitToScreen, 60);
+    }
   }
   init();
 })();
