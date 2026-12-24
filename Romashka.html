@@ -37,6 +37,7 @@
   #projectBar button:hover { background: #e0e8f2; }
   #projectBar .grow { flex: 1; }
   #projectBar .meta { color: #8a97a8; font-size: 11px; }
+  #projectBar .gh-sep { width: 1px; height: 18px; background: #c3ccd8; margin: 0 4px; }
 
   #toolbar {
     display: flex; gap: 6px; align-items: center; padding: 8px 12px;
@@ -226,6 +227,20 @@
     border: 1px solid #c3ccd8; background: #fff; font-family: inherit;
   }
   .csv-modal button.primary { background: #4a90e2; color: #fff; border-color: #4a90e2; }
+
+  /* GitHub modal */
+  .gh-modal { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100; display: flex; align-items: center; justify-content: center; }
+  .gh-modal .box { background: #fff; border-radius: 10px; padding: 20px; width: 520px; max-width: 92vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .gh-modal h3 { margin: 0 0 12px; font-size: 15px; }
+  .gh-modal label { display: block; margin-bottom: 10px; font-size: 12px; color: #2a3542; font-weight: 600; }
+  .gh-modal input { width: 100%; padding: 6px 8px; border: 1px solid #c3ccd8; border-radius: 5px; font-size: 13px; font-family: inherit; margin-top: 4px; font-weight: 400; }
+  .gh-modal input:focus { outline: 2px solid #a9cdf5; border-color: #4a90e2; }
+  .gh-modal .warn { background: #fff3e0; border: 1px solid #ffcc80; padding: 9px 11px; border-radius: 6px; font-size: 11px; color: #8a5a00; line-height: 1.55; margin-bottom: 14px; }
+  .gh-modal .warn code { background: #fff; padding: 1px 4px; border-radius: 3px; font-family: ui-monospace, monospace; }
+  .gh-modal .btns { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  .gh-modal button { padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; border: 1px solid #c3ccd8; background: #fff; font-family: inherit; }
+  .gh-modal button.primary { background: #4a90e2; color: #fff; border-color: #4a90e2; }
+  .gh-modal button.primary:hover { background: #3b7dd0; }
 </style>
 </head>
 <body>
@@ -236,6 +251,10 @@
   <button id="btnNewLayout">＋ Новый</button>
   <button id="btnRenameLayout">✎</button>
   <button id="btnDeleteLayout">🗑</button>
+  <span class="gh-sep"></span>
+  <button id="btnGithubSettings" title="Настройки GitHub">⚙ GitHub</button>
+  <button id="btnLoadRepo" title="Загрузить layout.json из репозитория">📥 Из репо</button>
+  <button id="btnSaveRepo" title="Сохранить в layout.json (через GitHub API)">☁ В репо</button>
   <span class="grow"></span>
   <span class="meta" id="projectMeta"></span>
 </div>
@@ -285,6 +304,7 @@
   const GRID = 10;
   const STORE_KEY = 'tableLayoutEditor_projects_v1';
   const LEGACY_KEY = 'tableLayoutEditor_v2';
+  const GH_KEY = 'tableLayoutEditor_github_v1';
   const MAX_TABLES = 40;
   const A4_W = 2100, A4_H = 2970;
   const A4_EXPORT_W = 2480, A4_EXPORT_H = 3508, A4_EXPORT_MARGIN = 100;
@@ -1925,10 +1945,256 @@
   document.getElementById('btnRenameLayout').addEventListener('click', renameLayout);
   document.getElementById('btnDeleteLayout').addEventListener('click', deleteLayout);
 
+  // ---------- GitHub ----------
+  function toBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function fromBase64(str) {
+    const bin = atob(str.replace(/\s/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function encPath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+
+  function getGithubConfig() {
+    try {
+      const raw = localStorage.getItem(GH_KEY);
+      if (!raw) return null;
+      const c = JSON.parse(raw);
+      if (!c.owner || !c.repo || !c.token) return null;
+      return {
+        owner: c.owner, repo: c.repo,
+        branch: c.branch || 'main',
+        path: c.path || 'layout.json',
+        token: c.token
+      };
+    } catch (e) { return null; }
+  }
+  function setGithubConfig(c) {
+    if (!c) localStorage.removeItem(GH_KEY);
+    else localStorage.setItem(GH_KEY, JSON.stringify(c));
+  }
+
+  function openGithubSettings() {
+    const c = getGithubConfig() || { owner: '', repo: '', branch: 'main', path: 'layout.json', token: '' };
+    const modal = document.createElement('div');
+    modal.className = 'gh-modal';
+    modal.innerHTML =
+      '<div class="box">' +
+        '<h3>Настройки GitHub</h3>' +
+        '<div class="warn">' +
+          '⚠ <b>Токен хранится в localStorage браузера.</b> Не используйте на общем/чужом компьютере.<br>' +
+          '⚠ Если репозиторий публичный — <code>layout.json</code> виден всем в интернете.<br>' +
+          'ℹ Как сделать токен: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.<br>' +
+          'Repository access: <b>Only select repositories</b> → этот репо. Permissions: <b>Contents → Read and write</b>.' +
+        '</div>' +
+        '<label>Owner (владелец)<input id="ghOwner" type="text" value="' + escapeAttr(c.owner) + '" placeholder="username или org"></label>' +
+        '<label>Repo (репозиторий)<input id="ghRepo" type="text" value="' + escapeAttr(c.repo) + '" placeholder="table-layout"></label>' +
+        '<label>Ветка<input id="ghBranch" type="text" value="' + escapeAttr(c.branch) + '" placeholder="main"></label>' +
+        '<label>Путь к файлу<input id="ghPath" type="text" value="' + escapeAttr(c.path) + '" placeholder="layout.json"></label>' +
+        '<label>Personal Access Token<input id="ghToken" type="password" value="' + escapeAttr(c.token) + '" placeholder="github_pat_..."></label>' +
+        '<div class="btns">' +
+          '<button id="ghClear">Очистить</button>' +
+          '<button id="ghCancel">Отмена</button>' +
+          '<button class="primary" id="ghSave">Сохранить</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    modal.querySelector('#ghCancel').addEventListener('click', () => modal.remove());
+    modal.querySelector('#ghClear').addEventListener('click', () => {
+      if (!confirm('Удалить настройки GitHub и токен из браузера?')) return;
+      setGithubConfig(null);
+      modal.remove();
+      alert('Настройки очищены.');
+    });
+    modal.querySelector('#ghSave').addEventListener('click', () => {
+      const owner = modal.querySelector('#ghOwner').value.trim();
+      const repo = modal.querySelector('#ghRepo').value.trim();
+      const branch = modal.querySelector('#ghBranch').value.trim() || 'main';
+      const path = modal.querySelector('#ghPath').value.trim() || 'layout.json';
+      const token = modal.querySelector('#ghToken').value.trim();
+      if (!owner || !repo || !token) { alert('Заполните Owner, Repo и Token.'); return; }
+      setGithubConfig({ owner, repo, branch, path, token });
+      modal.remove();
+      alert('Настройки сохранены.');
+    });
+  }
+
+  async function fetchLayoutFromPages() {
+    try {
+      const r = await fetch('./layout.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) {
+        alert('layout.json не найден по адресу ./layout.json (HTTP ' + r.status + ').\n\nЕсли файл лежит в другом месте — укажи путь в настройках GitHub и загружай через API.');
+        return null;
+      }
+      return await r.text();
+    } catch (e) {
+      alert('Не удалось загрузить layout.json: ' + e.message);
+      return null;
+    }
+  }
+
+  async function loadFromGithub() {
+    const c = getGithubConfig();
+    let content = null;
+
+    if (c) {
+      try {
+        const url = 'https://api.github.com/repos/' + c.owner + '/' + c.repo + '/contents/' + encPath(c.path) + '?ref=' + encodeURIComponent(c.branch);
+        const r = await fetch(url, {
+          headers: {
+            'Authorization': 'Bearer ' + c.token,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28'
+          }
+        });
+        if (r.ok) {
+          const data = await r.json();
+          content = fromBase64(data.content);
+        } else {
+          const err = await r.json().catch(() => ({}));
+          if (!confirm('GitHub API вернул ошибку: ' + (err.message || r.status) + '\nПопробовать через прямую ссылку GitHub Pages (./layout.json)?')) return;
+        }
+      } catch (e) {
+        if (!confirm('Ошибка GitHub API: ' + e.message + '\nПопробовать через прямую ссылку?')) return;
+      }
+    }
+
+    if (!content) content = await fetchLayoutFromPages();
+    if (!content) return;
+
+    try {
+      const d = normalize(JSON.parse(content));
+      if (!d) throw new Error('неверный формат');
+
+      const replace = confirm(
+        'Загрузить раскладку из репозитория?\n\n' +
+        'OK — заменить текущую раскладку.\n' +
+        'Отмена — создать новую раскладку.'
+      );
+      if (replace) {
+        state.room = d.room;
+        state.tables = d.tables;
+        state.walls = d.walls;
+        state.fontSize = d.fontSize;
+        state.participants = d.participants || [];
+        clearSelection();
+        cancelAssign();
+        history = [snapshot()];
+        histIdx = 0;
+        render(); renderPanel(); save();
+      } else {
+        const id = uid();
+        const name = 'Из репо ' + new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        projects.layouts[id] = { name, data: d, updated: Date.now() };
+        projects.currentId = id;
+        state = projects.layouts[id].data;
+        clearSelection();
+        cancelAssign();
+        history = [snapshot()];
+        histIdx = 0;
+        renderProjectBar(); render(); renderPanel(); save();
+      }
+      alert('✓ Загружено: ' + d.tables.length + ' столов, ' + (d.participants.length || 0) + ' участников.');
+    } catch (e) {
+      alert('Не удалось разобрать layout.json: ' + e.message);
+    }
+  }
+
+  async function saveToGithub() {
+    const c = getGithubConfig();
+    if (!c) {
+      if (confirm('Настройки GitHub не заданы. Открыть настройки?')) openGithubSettings();
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveRepo');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '☁ …';
+
+    try {
+      const content = JSON.stringify(state, null, 2);
+      const url = 'https://api.github.com/repos/' + c.owner + '/' + c.repo + '/contents/' + encPath(c.path);
+      const headers = {
+        'Authorization': 'Bearer ' + c.token,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      };
+
+      let sha = null;
+      try {
+        const r = await fetch(url + '?ref=' + encodeURIComponent(c.branch), { headers });
+        if (r.ok) { const data = await r.json(); sha = data.sha; }
+      } catch (e) {}
+
+      const body = {
+        message: 'Update layout.json (' + new Date().toLocaleString('ru-RU') + ')',
+        content: toBase64(content),
+        branch: c.branch
+      };
+      if (sha) body.sha = sha;
+
+      const r = await fetch(url, {
+        method: 'PUT',
+        headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body)
+      });
+
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.message || ('HTTP ' + r.status));
+      }
+
+      alert(
+        '✓ Сохранено в ' + c.owner + '/' + c.repo + '/' + c.path + ' (' + c.branch + ')\n\n' +
+        'GitHub Pages обновится через 1–2 минуты.\n' +
+        'Если не видно сразу — обнови страницу с Ctrl+F5.'
+      );
+    } catch (e) {
+      alert(
+        'Ошибка сохранения: ' + e.message + '\n\n' +
+        'Проверь:\n' +
+        '• Токен действителен и не истёк\n' +
+        '• У токена есть право Contents: Read and write\n' +
+        '• Репозиторий и ветка существуют\n' +
+        '• Файл не заблокирован branch protection\n' +
+        '• У владельца токена есть доступ к репозиторию'
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
+  document.getElementById('btnGithubSettings').addEventListener('click', openGithubSettings);
+  document.getElementById('btnLoadRepo').addEventListener('click', loadFromGithub);
+  document.getElementById('btnSaveRepo').addEventListener('click', saveToGithub);
+
   // ---------- Старт ----------
-  function init() {
+  async function init() {
     projects = loadProjects();
     state = projects.layouts[projects.currentId].data;
+
+    const isEmpty = !state.tables.length && !state.walls.length && !state.participants.length;
+    if (isEmpty && location.protocol !== 'file:') {
+      try {
+        const r = await fetch('./layout.json?t=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) {
+          const d = normalize(JSON.parse(await r.text()));
+          if (d && (d.tables.length || d.walls.length || d.participants.length)) {
+            projects.layouts[projects.currentId].data = d;
+            state = d;
+          }
+        }
+      } catch (e) {}
+    }
+
     history = [snapshot()];
     histIdx = 0;
     setTool('select');
