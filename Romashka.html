@@ -309,7 +309,7 @@
   const GH_KEY = 'tableLayoutEditor_github_v1';
   const MAX_TABLES = 40;
   const A4_W = 2100, A4_H = 2970;
-  const A4_EXPORT_W = 2480, A4_EXPORT_H = 3508, A4_EXPORT_MARGIN = 100;
+  const A4_EXPORT_W = 2480, A4_EXPORT_H = 3508, A4_EXPORT_MARGIN = 0;
   const ROTATE_HANDLE_DIST = 45;
   const PASTE_OFFSET = 30;
 
@@ -795,36 +795,23 @@
     for (const t of state.tables) drawTableContent(c, t);
   }
 
-  function drawPrintPreview(c) {
-    const availW = A4_EXPORT_W - A4_EXPORT_MARGIN * 2;
-    const availH = A4_EXPORT_H - A4_EXPORT_MARGIN * 2;
-    const scale = Math.min(availW / state.room.w, availH / state.room.h);
-    const paperW = A4_EXPORT_W / scale, paperH = A4_EXPORT_H / scale;
-    const contentW = availW / scale, contentH = availH / scale;
-    const cx = state.room.w / 2, cy = state.room.h / 2;
-    const px = cx - paperW / 2, py = cy - paperH / 2;
-    const kx = cx - contentW / 2, ky = cy - contentH / 2;
-
+  f  function drawPrintPreview(c) {
+    // При экспорте помещение масштабируется ровно под весь лист A4,
+    // поэтому границы листа совпадают с границами помещения.
     c.save();
-    c.fillStyle = 'rgba(255,255,255,0.35)';
-    c.fillRect(px, py, paperW, paperH);
     c.strokeStyle = '#c0392b';
-    c.lineWidth = 2.5;
+    c.lineWidth = 3;
     c.setLineDash([12, 7]);
-    c.strokeRect(px, py, paperW, paperH);
+    c.strokeRect(0, 0, state.room.w, state.room.h);
     c.setLineDash([]);
-    c.strokeStyle = 'rgba(192,57,43,0.55)';
-    c.lineWidth = 1.2;
-    c.setLineDash([5, 4]);
-    c.strokeRect(kx, ky, contentW, contentH);
-    c.setLineDash([]);
+
     c.fillStyle = '#c0392b';
     c.font = '700 13px system-ui, sans-serif';
-    c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillText('A4', px + 8, py + 8);
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText('A4 без полей', 10, 10);
     c.font = '500 11px system-ui, sans-serif';
-    c.fillText('2480×3508 px @ 300 DPI', px + 8, py + 26);
-    c.fillText('поля 100 px', px + 8, py + 42);
+    c.fillText('2480×3508 px @ 300 DPI', 10, 28);
     c.restore();
   }
 
@@ -1854,35 +1841,48 @@
     inp.click();
   });
 
-  // ---------- Экспорт PNG ----------
+   // ---------- Экспорт PNG ----------
   function exportPNG() {
     const off = document.createElement('canvas');
-    off.width = A4_EXPORT_W; off.height = A4_EXPORT_H;
+    off.width = A4_EXPORT_W;
+    off.height = A4_EXPORT_H;
     const octx = off.getContext('2d');
+
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, A4_EXPORT_W, A4_EXPORT_H);
-    const availW = A4_EXPORT_W - A4_EXPORT_MARGIN * 2;
-    const availH = A4_EXPORT_H - A4_EXPORT_MARGIN * 2;
-    const scale = Math.min(availW / state.room.w, availH / state.room.h);
-    const drawW = state.room.w * scale, drawH = state.room.h * scale;
-    const ox = (A4_EXPORT_W - drawW) / 2, oy = (A4_EXPORT_H - drawH) / 2;
-    octx.save(); octx.translate(ox, oy); octx.scale(scale, scale);
+
+    // Масштабируем помещение ровно под весь лист A4 — без белых полей
+    const scaleX = A4_EXPORT_W / state.room.w;
+    const scaleY = A4_EXPORT_H / state.room.h;
+
+    octx.save();
+    octx.scale(scaleX, scaleY);
+
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, state.room.w, state.room.h);
+
     drawAllContent(octx);
-    octx.strokeStyle = '#555'; octx.lineWidth = 4;
-    octx.strokeRect(0, 0, state.room.w, state.room.h);
+
+    // Рамка помещения чуть внутри края, чтобы не обрезалась
+    const lw = 3 / Math.min(scaleX, scaleY);
+    octx.strokeStyle = '#555';
+    octx.lineWidth = lw;
+    octx.strokeRect(lw / 2, lw / 2, state.room.w - lw, state.room.h - lw);
+
     octx.restore();
+
     off.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      const safe = (projects.layouts[projects.currentId].name || 'layout').replace(/[^\w\-а-яА-ЯёЁ ]+/g, '').trim().replace(/\s+/g, '-');
+      const safe = (projects.layouts[projects.currentId].name || 'layout')
+        .replace(/[^\w\-а-яА-ЯёЁ ]+/g, '').trim().replace(/\s+/g, '-');
       a.download = (safe || 'table-layout') + '-A4-portrait.png';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     }, 'image/png');
   }
-  document.getElementById('btnExportPNG').addEventListener('click', exportPNG);
 
   // ---------- Проекты ----------
   function renderProjectBar() {
