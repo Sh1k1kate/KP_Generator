@@ -1,3 +1,2380 @@
-const worldSlots = slots.map(s => localToWorld(t, s.x, s.y));
-const vertSep = Math.abs(worldSlots[1].y - worldSlots[0].y);
-slotH = Math.max(6, Math.min(t.h / 2 - 8, vertSep - 6));
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор расстановки столов</title>
+<meta name="description" content="Интерактивный редактор расстановки столов: план помещения, столы, стены, назначение участников из XLSX/CSV, экспорт в PNG (A4) и JSON.">
+<meta property="og:title" content="Редактор расстановки столов">
+<meta property="og:description" content="Планирование рассадки: столы, стены, участники, экспорт в PNG и JSON.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🪑</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #eef1f5; display: flex; flex-direction: column;
+    color: #2a3542; overflow: hidden;
+  }
+
+  #projectBar {
+    display: flex; gap: 6px; align-items: center; padding: 7px 12px;
+    background: #f0f4f9; border-bottom: 1px solid #d8dee6;
+    font-size: 12px; color: #6a7a8c; flex-shrink: 0; flex-wrap: wrap;
+  }
+  #projectBar .lbl { font-weight: 600; color: #7b8a9c; text-transform: uppercase; letter-spacing: .5px; font-size: 11px; }
+  #projectBar select {
+    padding: 5px 10px; border: 1px solid #c3ccd8; border-radius: 5px;
+    font-size: 13px; font-family: inherit; background: #fff; min-width: 200px;
+    color: #2a3542;
+  }
+  #projectBar button {
+    padding: 5px 10px; border: 1px solid #c3ccd8; background: #fff;
+    border-radius: 5px; cursor: pointer; font-size: 12px; color: #2a3542;
+  }
+  #projectBar button:hover { background: #e0e8f2; }
+  #projectBar .grow { flex: 1; }
+  #projectBar .meta { color: #8a97a8; font-size: 11px; }
+  #projectBar .gh-sep { width: 1px; height: 18px; background: #c3ccd8; margin: 0 4px; }
+
+  #toolbar {
+    display: flex; gap: 6px; align-items: center; padding: 8px 12px;
+    background: #fff; border-bottom: 1px solid #d8dee6; flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  #toolbar button {
+    padding: 7px 11px; border: 1px solid #c3ccd8; background: #fff;
+    border-radius: 6px; cursor: pointer; font-size: 13px; color: #2a3542;
+  }
+  #toolbar button:hover { background: #f0f4f9; }
+  #toolbar button.active { background: #4a90e2; color: #fff; border-color: #4a90e2; }
+  #toolbar .sep { width: 1px; height: 22px; background: #d8dee6; margin: 0 4px; }
+  #toolbar .danger { background: #fff0f0; border-color: #e2a0a0; color: #b03a3a; }
+  #toolbar .danger:hover { background: #ffe0e0; }
+  #toolbar .export { background: #eaf4ff; border-color: #a9cdf5; color: #2a5f9e; }
+  #toolbar .export:hover { background: #d6eaff; }
+  #toolbar button:disabled { opacity: .4; cursor: default; }
+  #toolbar button:disabled:hover { background: #fff; }
+  #selInfo {
+    font-size: 12px; color: #6a7a8c; background: #eef4fb;
+    padding: 5px 10px; border-radius: 5px; margin-left: 4px;
+    border: 1px solid #d4e3f5; display: none;
+  }
+
+  #main { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+
+  #canvasWrap {
+    flex: 1; overflow: auto; position: relative;
+    background: #eef1f5; padding: 12px;
+  }
+  #cv {
+    display: block; border-radius: 8px;
+    box-shadow: 0 2px 14px rgba(0,0,0,.08);
+    touch-action: none; user-select: none;
+  }
+
+  #assignBanner {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    background: #4a90e2; color: #fff; padding: 8px 16px; border-radius: 6px;
+    font-size: 13px; font-weight: 500; display: none; z-index: 20;
+    box-shadow: 0 4px 16px rgba(74,144,226,.4);
+    align-items: center; gap: 10px;
+    max-width: 90%;
+  }
+  #assignBanner .esc { font-size: 11px; opacity: .8; background: rgba(255,255,255,.2); padding: 2px 6px; border-radius: 4px; }
+  #assignBanner.err { background: #c0392b; }
+
+  #panel {
+    width: 340px; flex-shrink: 0; background: #fff;
+    border-left: 1px solid #d8dee6; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  #panelTabs {
+    display: flex; border-bottom: 1px solid #d8dee6; flex-shrink: 0;
+  }
+  #panelTabs button {
+    flex: 1; padding: 10px; border: none; background: #f7f9fc;
+    font-size: 13px; cursor: pointer; color: #7b8a9c; font-family: inherit;
+    border-bottom: 2px solid transparent; font-weight: 500;
+  }
+  #panelTabs button:hover { background: #eef4fb; }
+  #panelTabs button.active { background: #fff; color: #2a3542; border-bottom-color: #4a90e2; font-weight: 600; }
+
+  #panelBody {
+    flex: 1; overflow-y: auto; padding: 14px;
+  }
+  .sec { margin-bottom: 18px; }
+  .sec h3 {
+    margin: 0 0 10px; font-size: 12px; color: #7b8a9c;
+    text-transform: uppercase; letter-spacing: .6px; font-weight: 600;
+  }
+  .sec label {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; font-size: 13px; color: #2a3542; gap: 8px;
+  }
+  .sec label.chk { justify-content: flex-start; gap: 8px; cursor: pointer; }
+  .sec input[type=number], .sec input[type=text] {
+    width: 110px; padding: 5px 8px; border: 1px solid #c3ccd8;
+    border-radius: 5px; font-size: 13px; font-family: inherit;
+  }
+  .sec input:focus { outline: 2px solid #a9cdf5; border-color: #4a90e2; }
+  .sec input.wide { width: 160px; }
+  .sec input::placeholder { color: #b8c3d0; }
+  .del-btn {
+    width: 100%; padding: 9px; border-radius: 6px; cursor: pointer;
+    border: 1px solid #e2a0a0; background: #fff0f0; color: #b03a3a;
+    font-size: 13px; font-family: inherit;
+  }
+  .del-btn:hover { background: #ffe0e0; }
+  .hint { font-size: 12px; color: #8a97a8; line-height: 1.55; }
+  .hint b { color: #6a7a8c; font-weight: 600; }
+  .badge {
+    display: inline-block; background: #4a90e2; color: #fff;
+    font-size: 11px; padding: 2px 7px; border-radius: 10px;
+    margin-left: 6px; font-weight: 600; vertical-align: middle;
+  }
+  .kbd {
+    display: inline-block; padding: 1px 5px; border: 1px solid #c3ccd8;
+    border-radius: 4px; background: #f4f7fb; font-size: 11px;
+    font-family: ui-monospace, monospace; color: #4a5665;
+  }
+
+  /* Участники */
+  .p-load-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .p-load-row button {
+    flex: 1; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 12px;
+    border: 1px solid #a9cdf5; background: #eaf4ff; color: #2a5f9e;
+    font-family: inherit; font-weight: 500;
+  }
+  .p-load-row button:hover { background: #d6eaff; }
+  .p-load-row button.csv { border-color: #c3ccd8; background: #f4f7fb; color: #4a5665; }
+  .p-load-row button.csv:hover { background: #e5ecf4; }
+
+  .p-search {
+    width: 100%; padding: 7px 10px; border: 1px solid #c3ccd8;
+    border-radius: 6px; font-size: 13px; font-family: inherit;
+    margin-bottom: 8px;
+  }
+  .p-search:focus { outline: 2px solid #a9cdf5; border-color: #4a90e2; }
+
+  .p-filters { display: flex; gap: 4px; margin-bottom: 10px; }
+  .p-filters button {
+    flex: 1; padding: 5px; border: 1px solid #d8dee6; background: #fff;
+    border-radius: 5px; cursor: pointer; font-size: 11px; color: #6a7a8c;
+    font-family: inherit;
+  }
+  .p-filters button.active { background: #4a90e2; color: #fff; border-color: #4a90e2; }
+
+  .p-list { display: flex; flex-direction: column; gap: 4px; }
+  .p-item {
+    padding: 8px 10px; border: 1px solid #e0e6ee; border-radius: 6px;
+    cursor: pointer; font-size: 12px; background: #fff; transition: all .12s;
+    position: relative;
+  }
+  .p-item:hover { background: #f0f6ff; border-color: #a9cdf5; }
+  .p-item.full { opacity: .55; }
+  .p-item.full:hover { opacity: .8; }
+  .p-item.active { background: #e3f0ff; border-color: #4a90e2; box-shadow: 0 0 0 2px rgba(74,144,226,.2); }
+  .p-item .p-num { font-weight: 600; color: #7b8a9c; font-size: 11px; }
+  .p-item .p-name { font-weight: 600; color: #1a2533; margin: 2px 0; font-size: 13px; }
+  .p-item .p-meta { font-size: 11px; color: #8a97a8; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .p-item .p-cat { background: #eef4fb; padding: 1px 6px; border-radius: 3px; color: #4a6a8a; }
+  .p-item .p-status { margin-left: auto; font-weight: 600; font-size: 11px; }
+  .p-item .p-status.done { color: #2e8b57; }
+  .p-item .p-status.partial { color: #e67e22; }
+  .p-item .p-status.none { color: #b03a3a; }
+  .p-item .p-notes { font-size: 11px; color: #8a97a8; margin-top: 3px; font-style: italic; }
+
+  .p-empty { text-align: center; color: #8a97a8; font-size: 12px; padding: 30px 10px; }
+
+  /* Оккупанты в панели свойств */
+  .occ-row .occ-share { font-size: 11px; color: #7b8a9c; background: #e8eef5; padding: 1px 6px; border-radius: 3px; }
+  .occ-row .occ-share.half { background: #fff3e0; color: #e67e22; }
+  .occ-rm {
+    width: 22px; height: 22px; border: none; background: #f0dcdc;
+    border-radius: 4px; cursor: pointer; color: #b03a3a; font-size: 14px;
+    line-height: 1; padding: 0; flex-shrink: 0;
+  }
+  .occ-rm:hover { background: #e2c0c0; }
+
+  /* Блоки редактирования жильцов */
+  .occ-edit-block {
+    padding: 8px 10px; background: #f7f9fc; border-radius: 6px; margin-bottom: 8px;
+    border: 1px solid #e6ecf3;
+  }
+  .occ-edit-head {
+    display: flex; gap: 6px; align-items: center; margin-bottom: 6px;
+  }
+  .occ-edit-num {
+    font-size: 11px; font-weight: 700; color: #7b8a9c;
+    background: #eef4fb; padding: 2px 6px; border-radius: 3px;
+  }
+  .occ-edit-block label { margin-bottom: 6px; font-size: 12px; }
+  .occ-edit-block input.wide { width: 140px; }
+  .add-occ-btn {
+    width: 100%; padding: 8px; margin-bottom: 8px;
+    border: 1px dashed #a9cdf5; border-radius: 6px; background: #f0f7ff;
+    color: #2a5f9e; cursor: pointer; font-size: 12px; font-family: inherit;
+    font-weight: 500;
+  }
+  .add-occ-btn:hover { background: #e0f0ff; }
+
+  .csv-modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .csv-modal .box {
+    background: #fff; border-radius: 10px; padding: 20px; width: 600px;
+    max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column;
+    box-shadow: 0 10px 40px rgba(0,0,0,.3);
+  }
+  .csv-modal h3 { margin: 0 0 10px; font-size: 15px; }
+  .csv-modal textarea {
+    flex: 1; min-height: 200px; padding: 10px; border: 1px solid #c3ccd8;
+    border-radius: 6px; font-family: ui-monospace, monospace; font-size: 12px;
+    resize: vertical;
+  }
+  .csv-modal .btns { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  .csv-modal button {
+    padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    border: 1px solid #c3ccd8; background: #fff; font-family: inherit;
+  }
+  .csv-modal button.primary { background: #4a90e2; color: #fff; border-color: #4a90e2; }
+
+  /* GitHub modal */
+  .gh-modal { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100; display: flex; align-items: center; justify-content: center; }
+  .gh-modal .box { background: #fff; border-radius: 10px; padding: 20px; width: 520px; max-width: 92vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .gh-modal h3 { margin: 0 0 12px; font-size: 15px; }
+  .gh-modal label { display: block; margin-bottom: 10px; font-size: 12px; color: #2a3542; font-weight: 600; }
+  .gh-modal input { width: 100%; padding: 6px 8px; border: 1px solid #c3ccd8; border-radius: 5px; font-size: 13px; font-family: inherit; margin-top: 4px; font-weight: 400; }
+  .gh-modal input:focus { outline: 2px solid #a9cdf5; border-color: #4a90e2; }
+  .gh-modal .warn { background: #fff3e0; border: 1px solid #ffcc80; padding: 9px 11px; border-radius: 6px; font-size: 11px; color: #8a5a00; line-height: 1.55; margin-bottom: 14px; }
+  .gh-modal .warn code { background: #fff; padding: 1px 4px; border-radius: 3px; font-family: ui-monospace, monospace; }
+  .gh-modal .gh-target { background: #eef4fb; border: 1px solid #d4e3f5; padding: 10px 12px; border-radius: 6px; font-size: 12px; color: #4a5665; line-height: 1.7; margin-bottom: 14px; }
+  .gh-modal .gh-target b { color: #1a2533; font-family: ui-monospace, monospace; }
+  .gh-modal .btns { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  .gh-modal button { padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; border: 1px solid #c3ccd8; background: #fff; font-family: inherit; }
+  .gh-modal button.primary { background: #4a90e2; color: #fff; border-color: #4a90e2; }
+  .gh-modal button.primary:hover { background: #3b7dd0; }
+</style>
+</head>
+<body>
+
+<div id="projectBar">
+  <span class="lbl">Проект</span>
+  <select id="layoutSelect"></select>
+  <button id="btnNewLayout">＋ Новый</button>
+  <button id="btnRenameLayout">✎</button>
+  <button id="btnDeleteLayout">🗑</button>
+  <span class="gh-sep"></span>
+  <button id="btnGithubSettings" title="Настройки GitHub (токен)">⚙ GitHub</button>
+  <button id="btnLoadRepo" title="Загрузить layout.json из репозитория">📥 Из репо</button>
+  <button id="btnSaveRepo" title="Сохранить в layout.json (через GitHub API)">☁ В репо</button>
+  <span class="grow"></span>
+  <span class="meta" id="projectMeta"></span>
+</div>
+
+<div id="toolbar">
+  <button id="btnSelect" class="active">Выбор</button>
+  <button id="btnWall">Стена</button>
+  <span class="sep"></span>
+  <button id="btnAdd">＋ Стол</button>
+  <button id="btnAddDouble">＋ Двойной стол</button>
+  <button id="btnDelete">Удалить</button>
+  <span class="sep"></span>
+  <button id="btnCopy">⧉ Копировать</button>
+  <button id="btnPaste">📋 Вставить</button>
+  <button id="btnDuplicate">⧉ Дублировать</button>
+  <span class="sep"></span>
+  <button id="btnUndo">↶ Отменить</button>
+  <button id="btnRedo">↷ Повторить</button>
+  <span class="sep"></span>
+  <button id="btnClear" class="danger">Очистить всё</button>
+  <button id="btnExportJSON">JSON ↓</button>
+  <button id="btnImportJSON">JSON ↑</button>
+  <button id="btnPrintPreview">📐 A4</button>
+  <button id="btnExportPNG" class="export">📷 PNG (A4 книжн.)</button>
+  <span id="selInfo"></span>
+</div>
+
+<div id="main">
+  <div id="canvasWrap">
+    <canvas id="cv"></canvas>
+    <div id="assignBanner"></div>
+  </div>
+  <aside id="panel">
+    <div id="panelTabs">
+      <button data-tab="props" class="active">Свойства</button>
+      <button data-tab="participants">Участники</button>
+    </div>
+    <div id="panelBody"></div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const PAD = 60;
+  const GRID = 10;
+  const STORE_KEY = 'tableLayoutEditor_projects_v1';
+  const LEGACY_KEY = 'tableLayoutEditor_v2';
+  const GH_KEY = 'tableLayoutEditor_github_v1';
+  const MAX_TABLES = 40;
+  const A4_W = 2100, A4_H = 2970;
+  const A4_EXPORT_W = 2480, A4_EXPORT_H = 3508, A4_EXPORT_MARGIN = 0;
+  const ROTATE_HANDLE_DIST = 45;
+  const PASTE_OFFSET = 30;
+
+  const GH_OWNER = 'Sh1k1kate';
+  const GH_REPO = 'KP_Generator';
+  const GH_BRANCH = 'main';
+  const GH_PATH = 'layout.json';
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.placeholder = 'Имя гостя...';
+  nameInput.style.cssText = 'position:absolute;display:none;width:140px;padding:5px 8px;border:1px solid #4a90e2;border-radius:5px;font-size:13px;font-family:inherit;transform:translate(-50%,-50%);z-index:10;outline:none;box-shadow:0 3px 10px rgba(0,0,0,.18);text-align:center;font-weight:600;';
+  document.getElementById('canvasWrap').appendChild(nameInput);
+
+  const panelBody = document.getElementById('panelBody');
+  const panelTabs = document.getElementById('panelTabs');
+  const selInfo = document.getElementById('selInfo');
+  const layoutSelect = document.getElementById('layoutSelect');
+  const projectMeta = document.getElementById('projectMeta');
+  const assignBanner = document.getElementById('assignBanner');
+  const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+  let projects, state;
+  let selection = { tables: new Set(), walls: new Set() };
+  let tool = 'select';
+  let drag = null;
+  let pendingWall = null;
+  let editingTableId = null;
+  let clipboard = null;
+  let showPrintPreview = false;
+  let history = [], histIdx = -1;
+  let panelTab = 'props';
+  let assignMode = null;
+  let participantSearch = '';
+  let participantFilter = 'all';
+  let bannerTimeout = null;
+
+  const uid = () => (crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : ('id' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+
+  const snapVal = v => Math.round(v / GRID) * GRID;
+  const snapPt = p => ({ x: snapVal(p.x), y: snapVal(p.y) });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const escapeAttr = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  // ---------- Данные ----------
+  function defaultLayout() {
+    return { room: { w: A4_W, h: A4_H }, tables: [], walls: [], fontSize: 14, participants: [] };
+  }
+
+  function normalize(s) {
+    if (!s || !s.room || !Array.isArray(s.tables) || !Array.isArray(s.walls)) return null;
+    s.room.w = Math.max(300, +s.room.w || A4_W);
+    s.room.h = Math.max(300, +s.room.h || A4_H);
+    s.fontSize = Math.max(6, Math.min(40, +s.fontSize || 14));
+    if (!Array.isArray(s.participants)) s.participants = [];
+    s.participants.forEach(p => {
+      if (typeof p.tablesCount !== 'number' || p.tablesCount <= 0) p.tablesCount = 1;
+      if (typeof p.pid !== 'string') p.pid = uid();
+    });
+    s.tables.forEach(t => {
+      if (!Array.isArray(t.occupants)) {
+        t.occupants = [];
+        if (t.name && String(t.name).trim()) {
+          t.occupants.push({ name: String(t.name).trim(), category: t.category || '', share: 1, pid: null });
+        }
+      }
+      delete t.name;
+      delete t.category;
+      if (typeof t.angle !== 'number') t.angle = 0;
+      if (typeof t.double !== 'boolean') t.double = false;
+      if (typeof t.w !== 'number') t.w = t.double ? 120 : 60;
+      if (typeof t.h !== 'number') t.h = 40;
+      t.occupants.forEach(o => {
+        if (typeof o.share !== 'number' || o.share <= 0) o.share = 1;
+        if (typeof o.name !== 'string') o.name = '';
+        if (typeof o.category !== 'string') o.category = '';
+      });
+    });
+    return s;
+  }
+
+  function loadProjects() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.layouts && p.currentId && p.layouts[p.currentId]) {
+          for (const id in p.layouts) {
+            const l = p.layouts[id];
+            if (!l.name) l.name = 'Раскладка';
+            l.data = normalize(l.data) || defaultLayout();
+            if (!l.updated) l.updated = Date.now();
+          }
+          return p;
+        }
+      }
+    } catch (e) {}
+    try {
+      const raw = localStorage.getItem(LEGACY_KEY);
+      if (raw) {
+        const data = normalize(JSON.parse(raw));
+        if (data) {
+          const id = uid();
+          return { currentId: id, layouts: { [id]: { name: 'Раскладка 1', data, updated: Date.now() } } };
+        }
+      }
+    } catch (e) {}
+    const id = uid();
+    return { currentId: id, layouts: { [id]: { name: 'Раскладка 1', data: defaultLayout(), updated: Date.now() } } };
+  }
+
+  function save() {
+    const cur = projects.layouts[projects.currentId];
+    if (cur) cur.updated = Date.now();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(projects)); } catch (e) {}
+  }
+
+  // ---------- История ----------
+  function snapshot() {
+    return JSON.stringify({
+      room: state.room, tables: state.tables, walls: state.walls,
+      fontSize: state.fontSize, participants: state.participants
+    });
+  }
+  function pushHistory() {
+    const s = snapshot();
+    if (history[histIdx] === s) { save(); return; }
+    history = history.slice(0, histIdx + 1);
+    history.push(s);
+    if (history.length > 100) history.shift();
+    histIdx = history.length - 1;
+    save();
+  }
+  function restoreSnapshot(s) {
+    const d = JSON.parse(s);
+    state.room = d.room; state.tables = d.tables; state.walls = d.walls;
+    state.fontSize = d.fontSize || 14; state.participants = d.participants || [];
+    [...selection.tables].forEach(id => { if (!getTable(id)) selection.tables.delete(id); });
+    [...selection.walls].forEach(id => { if (!getWall(id)) selection.walls.delete(id); });
+    render(); renderPanel();
+  }
+  function undo() { if (histIdx > 0) { histIdx--; restoreSnapshot(history[histIdx]); } }
+  function redo() { if (histIdx < history.length - 1) { histIdx++; restoreSnapshot(history[histIdx]); } }
+
+  const getTable = id => state.tables.find(t => t.id === id);
+  const getWall = id => state.walls.find(w => w.id === id);
+  const getSelectedTables = () => [...selection.tables].map(getTable).filter(Boolean);
+  const getSelectedWalls = () => [...selection.walls].map(getWall).filter(Boolean);
+  const clearSelection = () => { selection.tables.clear(); selection.walls.clear(); };
+
+  // ---------- Геометрия ----------
+  function tableBBox(t) {
+    const a = t.angle * Math.PI / 180;
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    const hw = (t.w * c + t.h * s) / 2, hh = (t.w * s + t.h * c) / 2;
+    return { x: t.x - hw, y: t.y - hh, w: hw * 2, h: hh * 2 };
+  }
+  function rotateHandleWorld(t) {
+    const a = t.angle * Math.PI / 180;
+    const ly = -(t.h / 2 + ROTATE_HANDLE_DIST);
+    return { x: t.x - ly * Math.sin(a), y: t.y + ly * Math.cos(a) };
+  }
+  function pointInTable(t, wx, wy) {
+    const dx = wx - t.x, dy = wy - t.y;
+    const a = -t.angle * Math.PI / 180;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a);
+    const ly = dx * Math.sin(a) + dy * Math.cos(a);
+    return Math.abs(lx) <= t.w / 2 && Math.abs(ly) <= t.h / 2;
+  }
+  function hitTable(wx, wy) {
+    for (let i = state.tables.length - 1; i >= 0; i--)
+      if (pointInTable(state.tables[i], wx, wy)) return state.tables[i];
+    return null;
+  }
+  function distToSeg(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const l2 = dx*dx + dy*dy;
+    let t = l2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  function hitWall(p) {
+    for (let i = state.walls.length - 1; i >= 0; i--) {
+      const w = state.walls[i];
+      if (distToSeg(p, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }) <= 8) return w;
+    }
+    return null;
+  }
+  function overlapsAny(x, y, w, h) {
+    for (const t of state.tables)
+      if (Math.abs(t.x - x) < (t.w + w) / 2 + 10 && Math.abs(t.y - y) < (t.h + h) / 2 + 10) return true;
+    return false;
+  }
+  function findFreeSpot(w, h) {
+    const m = 30;
+    for (let y = h/2+m; y <= state.room.h - h/2 - m; y += GRID)
+      for (let x = w/2+m; x <= state.room.w - w/2 - m; x += GRID) {
+        const sx = snapVal(x), sy = snapVal(y);
+        if (!overlapsAny(sx, sy, w, h)) return { x: sx, y: sy };
+      }
+    return { x: snapVal(state.room.w / 2), y: snapVal(state.room.h / 2) };
+  }
+
+  // ---------- Отрисовка ----------
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  // Двойной стол = один длинный прямоугольник + пунктирная разделительная линия
+  function drawTableBody(c, t) {
+    c.save();
+    c.translate(t.x, t.y);
+    c.rotate(t.angle * Math.PI / 180);
+
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.16)';
+    c.shadowBlur = 8; c.shadowOffsetY = 2;
+    rr(c, -t.w/2, -t.h/2, t.w, t.h, 6);
+    c.fillStyle = '#e3d3ad';
+    c.fill();
+    c.restore();
+
+    rr(c, -t.w/2, -t.h/2, t.w, t.h, 6);
+    c.strokeStyle = '#9a8253';
+    c.lineWidth = 2;
+    c.stroke();
+
+    if (t.double) {
+      c.beginPath();
+      c.moveTo(0, -t.h/2 + 4);
+      c.lineTo(0, t.h/2 - 4);
+      c.strokeStyle = 'rgba(154,130,83,0.4)';
+      c.lineWidth = 1.5;
+      c.setLineDash([4, 4]);
+      c.stroke();
+      c.setLineDash([]);
+    }
+
+    c.restore();
+  }
+
+  function fitText(c, text, maxWidth, maxSize, minSize) {
+    let size = maxSize;
+    c.font = '700 ' + size + 'px system-ui, sans-serif';
+    while (size > minSize && c.measureText(text).width > maxWidth) {
+      size -= 1;
+      c.font = '700 ' + size + 'px system-ui, sans-serif';
+    }
+    if (c.measureText(text).width <= maxWidth) return { text, size };
+    let tt = text;
+    while (tt.length > 1 && c.measureText(tt + '…').width > maxWidth) tt = tt.slice(0, -1);
+    return { text: tt + '…', size };
+  }
+
+  function drawHalfHatch(c, rx, ry, rw, rh) {
+    if (rw < 4 || rh < 4) return;
+    c.save();
+    c.beginPath();
+    c.rect(rx, ry, rw, rh);
+    c.clip();
+    c.strokeStyle = 'rgba(154,130,83,0.22)';
+    c.lineWidth = 2;
+    for (let i = -rh; i < rw + rh; i += 9) {
+      c.beginPath();
+      c.moveTo(rx + i, ry);
+      c.lineTo(rx + i + rh, ry + rh);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // ---------- Оверлей-рендеринг имён ----------
+  function getTableSlotsLocal(t) {
+    const occ = t.occupants;
+    if (!occ || occ.length === 0) return [];
+
+    const cap = t.double ? 2 : 1;
+    const total = occ.reduce((s, o) => s + o.share, 0);
+    const usedFrac = Math.min(1, total / cap);
+    const usedW = t.w * usedFrac;
+    const usedLeft = -t.w / 2;
+
+    const slots = [];
+    if (occ.length === 1) {
+      slots.push({ x: usedLeft + usedW / 2, y: 0 });
+    } else if (occ.length === 2) {
+      if (t.double && total > 1 + 0.01) {
+        // двойной стол, заняты обе половины (1 + 1) — рядом по горизонтали
+        slots.push({ x: usedLeft + usedW / 4, y: 0 });
+        slots.push({ x: usedLeft + usedW * 3 / 4, y: 0 });
+      } else {
+        // обычный стол или две половины внутри одной половины двойного — столбиком
+        slots.push({ x: usedLeft + usedW / 2, y: -t.h / 4 });
+        slots.push({ x: usedLeft + usedW / 2, y: t.h / 4 });
+      }
+    } else {
+      const rowH = t.h / occ.length;
+      for (let i = 0; i < occ.length; i++) {
+        slots.push({ x: usedLeft + usedW / 2, y: -t.h / 2 + rowH * (i + 0.5) });
+      }
+    }
+    return slots;
+  }
+
+  function localToWorld(t, lx, ly) {
+    const a = t.angle * Math.PI / 180;
+    const c = Math.cos(a), s = Math.sin(a);
+    return { x: t.x + lx * c - ly * s, y: t.y + lx * s + ly * c };
+  }
+
+  // maxWidth ограничивает ширину строки (для двух жильцов рядом на двойном столе).
+  // По умолчанию 300 px — текст может выходить за границы стола.
+  function drawOverlayText(c, name, category, wx, wy, slotH, maxWidth) {
+    const n = (name || '').trim();
+    const cat = (category || '').trim();
+    if (!n && !cat) return;
+
+    const base = state.fontSize || 14;
+    let nameH = base;
+    let catH = cat ? base * 0.7 : 0;
+    let totalH = nameH + catH;
+
+    if (slotH && totalH > slotH * 0.9) {
+      const scale = (slotH * 0.9) / totalH;
+      nameH = Math.max(4, Math.floor(nameH * scale));
+      catH = cat ? Math.max(3, Math.floor(catH * scale)) : 0;
+    }
+
+    const mw = Math.max(24, maxWidth || 300);
+
+    function drawLine(text, centerY, size, weight, color) {
+      c.font = weight + ' ' + size + 'px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      c.lineWidth = Math.max(2, size * 0.28);
+      c.strokeStyle = 'rgba(255,255,255,0.92)';
+      c.strokeText(text, wx, centerY);
+      c.fillStyle = color;
+      c.fillText(text, wx, centerY);
+    }
+
+    c.save();
+    if (n && cat) {
+      const nameY = wy - catH / 2;
+      const catY = wy + nameH / 2;
+      const rN = fitText(c, n, mw, nameH, Math.max(4, Math.floor(nameH * 0.55)));
+      drawLine(rN.text, nameY, rN.size, '700', '#1a2533');
+      const rC = fitText(c, cat, mw, catH, Math.max(3, Math.floor(catH * 0.65)));
+      drawLine(rC.text, catY, rC.size, '500', '#6a7a8c');
+    } else if (n) {
+      const rN = fitText(c, n, mw, nameH, Math.max(4, Math.floor(nameH * 0.55)));
+      drawLine(rN.text, wy, rN.size, '700', '#1a2533');
+    } else {
+      const rC = fitText(c, cat, mw, catH, Math.max(3, Math.floor(catH * 0.65)));
+      drawLine(rC.text, wy, rC.size, '500', '#6a7a8c');
+    }
+    c.restore();
+  }
+
+  function drawTableContent(c, t) {
+    const occ = t.occupants;
+    if (!occ || occ.length === 0) return;
+
+    const cap = t.double ? 2 : 1;
+    const total = occ.reduce((s, o) => s + o.share, 0);
+    const usedFrac = Math.min(1, total / cap);
+
+    if (usedFrac < 1 - 0.01) {
+      c.save();
+      c.translate(t.x, t.y);
+      c.rotate(t.angle * Math.PI / 180);
+      const startX = -t.w / 2 + t.w * usedFrac;
+      drawHalfHatch(c, startX, -t.h / 2 + 2, t.w * (1 - usedFrac) - 2, t.h - 4);
+      c.restore();
+    }
+
+    const slots = getTableSlotsLocal(t);
+    const n = occ.length;
+
+    let slotH;
+    let maxWidths;
+
+    // Фактическое вертикальное расстояние между центрами слотов в мире.
+    // При повороте стола оно уменьшается (20·cos(angle)), это надо учитывать,
+    // иначе блоки текста двух жильцов наедут друг на друга.
+    const worldSlots = slots.map(s => localToWorld(t, s.x, s.y));
+
+    if (n === 1) {
+      slotH = t.h;
+      maxWidths = [300];
+    } else if (n === 2 && t.double && total > 1 + 0.01) {
+      // два жильца рядом на двойном столе — ограничиваем ширину половиной
+      slotH = t.h;
+      const dx = Math.abs(slots[1].x - slots[0].x);
+      const w = Math.max(24, dx - 4);
+      maxWidths = [w, w];
+    } else if (n === 2) {
+      // вертикальная раскладка (обычный стол 0.5+0.5, либо двойной с двумя 0.5)
+      const vertSep = Math.abs(worldSlots[1].y - worldSlots[0].y);
+      slotH = Math.max(6, Math.min(t.h / 2 - 8, vertSep - 6));
+      maxWidths = [300, 300];
+    } else {
+      // 3+ жильцов столбиком
+      let minSep = Infinity;
+      for (let i = 0; i < worldSlots.length - 1; i++) {
+        const dy = Math.abs(worldSlots[i + 1].y - worldSlots[i].y);
+        if (dy < minSep) minSep = dy;
+      }
+      slotH = Math.max(4, Math.min(t.h / n - 4, minSep - 4));
+      maxWidths = new Array(n).fill(300);
+    }
+
+    for (let i = 0; i < n; i++) {
+      const slot = slots[i];
+      if (!slot) continue;
+      const wp = worldSlots[i];
+      drawOverlayText(c, occ[i].name, occ[i].category, wp.x, wp.y, slotH, maxWidths[i] || 300);
+    }
+
+    if (usedFrac < 1 - 0.01) {
+      c.save();
+      c.translate(t.x, t.y);
+      c.rotate(t.angle * Math.PI / 180);
+      c.fillStyle = '#e67e22';
+      c.font = '700 10px system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.textBaseline = 'top';
+      c.fillText('½', t.w / 2 - 4, -t.h / 2 + 3);
+      c.restore();
+    }
+  }
+
+  function drawTableSelection(c, t) {
+    c.save();
+    c.translate(t.x, t.y);
+    c.rotate(t.angle * Math.PI / 180);
+    c.strokeStyle = '#4a90e2';
+    c.lineWidth = 2;
+    c.setLineDash([6, 4]);
+    c.strokeRect(-t.w/2 - 6, -t.h/2 - 6, t.w + 12, t.h + 12);
+    c.setLineDash([]);
+    const hy = -(t.h/2 + ROTATE_HANDLE_DIST);
+    c.beginPath();
+    c.moveTo(0, -t.h/2 - 6);
+    c.lineTo(0, hy);
+    c.strokeStyle = '#4a90e2';
+    c.lineWidth = 2;
+    c.stroke();
+    c.beginPath();
+    c.arc(0, hy, 8, 0, Math.PI * 2);
+    c.fillStyle = '#4a90e2';
+    c.fill();
+    c.strokeStyle = '#fff';
+    c.lineWidth = 2;
+    c.stroke();
+    c.restore();
+  }
+
+  function drawMultiTableSelection(c) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const id of selection.tables) {
+      const t = getTable(id);
+      if (!t) continue;
+      const b = tableBBox(t);
+      minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+      maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
+    }
+    if (minX === Infinity) return;
+    c.save();
+    c.strokeStyle = 'rgba(74,144,226,0.65)';
+    c.lineWidth = 2;
+    c.setLineDash([6, 4]);
+    for (const id of selection.tables) {
+      const t = getTable(id);
+      if (!t) continue;
+      const b = tableBBox(t);
+      c.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+    }
+    c.restore();
+    c.save();
+    c.strokeStyle = '#4a90e2';
+    c.lineWidth = 2;
+    c.setLineDash([8, 5]);
+    c.strokeRect(minX - 10, minY - 10, maxX - minX + 20, maxY - minY + 20);
+    c.restore();
+  }
+
+  function drawWall(c, w, preview) {
+    c.save();
+    c.lineCap = 'round';
+    c.lineWidth = 12;
+    if (preview) { c.strokeStyle = 'rgba(74,144,226,0.55)'; c.setLineDash([9, 7]); }
+    else c.strokeStyle = '#5a6675';
+    c.beginPath();
+    c.moveTo(w.x1, w.y1);
+    c.lineTo(w.x2, w.y2);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawWallSelection(c, w) {
+    c.save();
+    c.lineCap = 'round';
+    c.lineWidth = 16;
+    c.strokeStyle = 'rgba(74,144,226,0.4)';
+    c.beginPath();
+    c.moveTo(w.x1, w.y1);
+    c.lineTo(w.x2, w.y2);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawMarquee(c, d) {
+    const x1 = Math.min(d.start.x, d.current.x), y1 = Math.min(d.start.y, d.current.y);
+    const x2 = Math.max(d.start.x, d.current.x), y2 = Math.max(d.start.y, d.current.y);
+    if (x2 - x1 < 2 && y2 - y1 < 2) return;
+    c.save();
+    c.fillStyle = 'rgba(74,144,226,0.10)';
+    c.strokeStyle = '#4a90e2';
+    c.lineWidth = 2;
+    c.setLineDash([5, 5]);
+    c.fillRect(x1, y1, x2 - x1, y2 - y1);
+    c.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    c.restore();
+  }
+
+  function drawAllContent(c) {
+    for (const w of state.walls) drawWall(c, w, false);
+    if (pendingWall) drawWall(c, pendingWall, true);
+    for (const t of state.tables) drawTableBody(c, t);
+    for (const t of state.tables) drawTableContent(c, t);
+  }
+
+  function drawPrintPreview(c) {
+    c.save();
+    c.strokeStyle = '#c0392b';
+    c.lineWidth = 3;
+    c.setLineDash([12, 7]);
+    c.strokeRect(0, 0, state.room.w, state.room.h);
+    c.setLineDash([]);
+
+    c.fillStyle = '#c0392b';
+    c.font = '700 13px system-ui, sans-serif';
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText('A4 без полей', 10, 10);
+    c.font = '500 11px system-ui, sans-serif';
+    c.fillText('2480×3508 px @ 300 DPI', 10, 28);
+    c.restore();
+  }
+
+  function resizeCanvas() {
+    const W = Math.round((state.room.w + PAD * 2) * DPR);
+    const H = Math.round((state.room.h + PAD * 2) * DPR);
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W; cv.height = H;
+      cv.style.width = (state.room.w + PAD * 2) + 'px';
+      cv.style.height = (state.room.h + PAD * 2) + 'px';
+    }
+  }
+
+  function render() {
+    resizeCanvas();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const W = cv.width / DPR, H = cv.height / DPR;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#eef1f5';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(PAD, PAD);
+    ctx.fillStyle = '#fbfcfe';
+    ctx.fillRect(0, 0, state.room.w, state.room.h);
+
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= state.room.w; x += GRID) {
+      ctx.strokeStyle = (x % (GRID * 5) === 0) ? '#dde5ee' : '#eef2f7';
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, state.room.h); ctx.stroke();
+    }
+    for (let y = 0; y <= state.room.h; y += GRID) {
+      ctx.strokeStyle = (y % (GRID * 5) === 0) ? '#dde5ee' : '#eef2f7';
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(state.room.w, y + 0.5); ctx.stroke();
+    }
+
+    drawAllContent(ctx);
+    if (showPrintPreview) drawPrintPreview(ctx);
+
+    const nT = selection.tables.size;
+    if (nT === 1) {
+      const t = getTable([...selection.tables][0]);
+      if (t) drawTableSelection(ctx, t);
+    } else if (nT > 1) drawMultiTableSelection(ctx);
+    for (const w of getSelectedWalls()) drawWallSelection(ctx, w);
+    if (drag && drag.type === 'marquee') drawMarquee(ctx, drag);
+
+    ctx.strokeStyle = '#9aa7b8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, 0, state.room.w, state.room.h);
+    ctx.restore();
+
+    updateToolbarButtons();
+    updateSelectionBadge();
+  }
+
+  function updateSelectionBadge() {
+    const nT = selection.tables.size, nW = selection.walls.size;
+    if (nT === 0 && nW === 0) { selInfo.style.display = 'none'; return; }
+    const parts = [];
+    if (nT > 0) parts.push('столов: ' + nT);
+    if (nW > 0) parts.push('стен: ' + nW);
+    selInfo.textContent = 'Выбрано — ' + parts.join(', ');
+    selInfo.style.display = 'inline-block';
+  }
+
+  // ---------- Участники: утилиты ----------
+  function getParticipant(pid) {
+    return state.participants.find(p => p.pid === pid);
+  }
+  function getAssignedShare(pid) {
+    let sum = 0;
+    for (const t of state.tables)
+      for (const o of t.occupants)
+        if (o.pid === pid) sum += o.share;
+    return sum;
+  }
+  function participantStatus(p) {
+    const assigned = getAssignedShare(p.pid);
+    if (assigned >= p.tablesCount - 0.01) return 'done';
+    if (assigned > 0.01) return 'partial';
+    return 'none';
+  }
+
+  // ---------- Парсинг XLSX ----------
+  function parseXLSX(file) {
+    if (typeof XLSX === 'undefined') {
+      alert('SheetJS не загружен (нет интернета?).\nИспользуйте кнопку «Вставить CSV» — сохраните таблицу как CSV и вставьте текст.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        let sheetName = workbook.SheetNames.find(n => /БД|участник/i.test(n)) || workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        applyParticipantRows(rows);
+      } catch (err) {
+        alert('Не удалось прочитать XLSX: ' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/);
+    if (lines.length === 0) return [];
+    const delim = lines[0].includes('\t') ? '\t' : ',';
+    return lines.map(line => {
+      const out = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '"' && line[i+1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === delim) { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    });
+  }
+
+  function parseCount(v) {
+    if (v === null || v === undefined || v === '') return 1;
+    const n = parseFloat(String(v).replace(',', '.'));
+    if (isNaN(n) || n <= 0) return 1;
+    return n;
+  }
+
+  function applyParticipantRows(rows) {
+    if (!rows || rows.length < 2) { alert('Файл пуст или неверный формат.'); return; }
+
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(rows.length, 6); i++) {
+      const row = rows[i] || [];
+      if (row.some(c => /ФИО/i.test(String(c || '')))) { headerIdx = i; break; }
+    }
+    if (headerIdx < 0) { alert('Не найдена строка заголовков (ФИО, Категория, ...).'); return; }
+
+    const headers = (rows[headerIdx] || []).map(h => String(h || '').trim().toLowerCase());
+    const idxNum = headers.findIndex(h => h === '№' || /^num$/i.test(h));
+    const idxName = headers.findIndex(h => /фио/i.test(h));
+    const idxCat = headers.findIndex(h => /категория/i.test(h));
+    const idxComm = headers.findIndex(h => /сообщество/i.test(h));
+    const idxNotes = headers.findIndex(h => /пропуск/i.test(h));
+    const idxCount = headers.findIndex(h => /количество\s*стол/i.test(h) || /стол/i.test(h));
+
+    if (idxName < 0) { alert('Не найден столбец «ФИО».'); return; }
+
+    const participants = [];
+    for (let i = headerIdx + 1; i < rows.length; i++) {
+      const row = rows[i] || [];
+      const name = String(row[idxName] || '').trim();
+      if (!name) continue;
+      participants.push({
+        pid: uid(),
+        num: idxNum >= 0 ? String(row[idxNum] || '').trim() : String(participants.length + 1),
+        name: name.replace(/\s+/g, ' ').trim(),
+        category: idxCat >= 0 ? String(row[idxCat] || '').trim() : '',
+        community: idxComm >= 0 ? String(row[idxComm] || '').trim() : '',
+        notes: idxNotes >= 0 ? String(row[idxNotes] || '').trim().replace(/\s+/g, ' ') : '',
+        tablesCount: idxCount >= 0 ? parseCount(row[idxCount]) : 1
+      });
+    }
+
+    if (participants.length === 0) { alert('Не найдено ни одного участника.'); return; }
+
+    state.tables.forEach(t => {
+      t.occupants = t.occupants.filter(o => !o.pid);
+    });
+    state.participants = participants;
+    assignMode = null;
+    updateAssignBanner();
+    pushHistory();
+    render();
+    renderPanel();
+  }
+
+  // ---------- Назначение ----------
+  function startAssign(pid) {
+    const p = getParticipant(pid);
+    if (!p) return;
+    const assigned = getAssignedShare(pid);
+    const remaining = p.tablesCount - assigned;
+    if (remaining <= 0.01) {
+      const tablesWith = state.tables.filter(t => t.occupants.some(o => o.pid === pid));
+      if (!confirm('«' + p.name + '» уже полностью назначен(а). Снять все его столы?')) return;
+      tablesWith.forEach(t => { t.occupants = t.occupants.filter(o => o.pid !== pid); });
+      pushHistory(); render(); renderPanel();
+      return;
+    }
+    assignMode = { pid, remaining };
+    updateAssignBanner();
+    renderPanel();
+  }
+
+  function tryAssignAt(table) {
+    if (!assignMode) return;
+    const p = getParticipant(assignMode.pid);
+    if (!p) { cancelAssign(); return; }
+
+    const cap = table.double ? 2 : 1;
+    const current = table.occupants.reduce((s, o) => s + o.share, 0);
+    const free = cap - current;
+
+    if (free < 0.5 - 0.01) {
+      flashBanner('Стол заполнен', true);
+      return;
+    }
+
+    let share = Math.min(assignMode.remaining, free);
+    share = Math.round(share * 2) / 2;
+    if (share < 0.5) share = 0.5;
+
+    const existing = table.occupants.find(o => o.pid === p.pid);
+    if (existing) {
+      flashBanner('«' + p.name + '» уже за этим столом', true);
+      return;
+    }
+
+    table.occupants.push({
+      name: p.name,
+      category: p.category,
+      share: share,
+      pid: p.pid
+    });
+
+    assignMode.remaining -= share;
+    if (assignMode.remaining <= 0.01) assignMode = null;
+
+    clearSelection();
+    selection.tables.add(table.id);
+    pushHistory();
+    render();
+    renderPanel();
+  }
+
+  function cancelAssign() {
+    assignMode = null;
+    updateAssignBanner();
+    renderPanel();
+  }
+
+  function updateAssignBanner() {
+    if (bannerTimeout) { clearTimeout(bannerTimeout); bannerTimeout = null; }
+    if (!assignMode) {
+      assignBanner.style.display = 'none';
+      assignBanner.classList.remove('err');
+      cv.style.cursor = tool === 'wall' ? 'crosshair' : 'default';
+      return;
+    }
+    const p = getParticipant(assignMode.pid);
+    if (!p) { cancelAssign(); return; }
+    const total = p.tablesCount;
+    const done = total - assignMode.remaining;
+    assignBanner.innerHTML = 'Назначение: <b>' + escapeAttr(p.name) + '</b> · ' +
+      done.toFixed(1).replace('.0', '') + '/' + total.toFixed(1).replace('.0', '') +
+      ' <span class="esc">ESC — отмена</span>';
+    assignBanner.classList.remove('err');
+    assignBanner.style.display = 'flex';
+    cv.style.cursor = 'pointer';
+  }
+
+  function flashBanner(msg, isErr) {
+    assignBanner.innerHTML = msg;
+    assignBanner.classList.toggle('err', !!isErr);
+    assignBanner.style.display = 'flex';
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => { updateAssignBanner(); }, 1800);
+  }
+
+  // ---------- Панель ----------
+  panelTabs.addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    panelTab = btn.dataset.tab;
+    [...panelTabs.querySelectorAll('button')].forEach(b => b.classList.toggle('active', b === btn));
+    renderPanel();
+  });
+
+  function renderPanel() {
+    if (panelTab === 'participants') renderParticipantsPanel();
+    else renderPropsPanel();
+  }
+
+  function renderPropsPanel() {
+    let html = '<div class="sec"><h3>Помещение</h3>' +
+      '<label>Ширина <input type="number" id="roomW" value="' + state.room.w + '" step="10" min="300"></label>' +
+      '<label>Высота <input type="number" id="roomH" value="' + state.room.h + '" step="10" min="300"></label>' +
+      '<label>Шрифт <input type="number" id="fontSize" value="' + state.fontSize + '" min="6" max="40"></label>' +
+      '</div>';
+
+    const nT = selection.tables.size, nW = selection.walls.size;
+
+    if (nT === 0 && nW === 0) {
+      html += '<div class="sec"><div class="hint">' +
+        '• Клик по столу — выбрать. <b>Shift+клик</b> — добавить в выделение.<br>' +
+        '• Тянуть по пустому — рамка выделения.<br>' +
+        '• <b>Двойной клик</b> по столу — вписать имя.<br>' +
+        '• Вкладка <b>«Участники»</b> — загрузить список и назначать столы.<br>' +
+        '• <span class="kbd">Ctrl+C</span>/<span class="kbd">Ctrl+V</span> — копировать/вставить.<br>' +
+        '• <span class="kbd">Ctrl+A</span> — выделить всё, <span class="kbd">Delete</span> — удалить.' +
+        '</div></div>';
+    } else if (nT === 1 && nW === 0) {
+      const t = getTable([...selection.tables][0]);
+      if (t) html += singleTableSection(t);
+    } else if (nT > 1 && nW === 0) {
+      html += multiTableSection(getSelectedTables());
+    } else if (nT === 0 && nW >= 1) {
+      html += wallSection(nW);
+    } else {
+      html += '<div class="sec"><h3>Выделено</h3>' +
+        '<div class="hint" style="margin-bottom:10px">Столов: ' + nT + ', стен: ' + nW + '.</div>' +
+        '<button class="del-btn" id="delSel">Удалить всё выбранное</button></div>';
+    }
+
+    panelBody.innerHTML = html;
+    bindPropsPanel();
+  }
+
+  function singleTableSection(t) {
+    let html = '<div class="sec"><h3>Стол' + (t.double ? ' (двойной)' : '') + '</h3>';
+
+    const cap = t.double ? 2 : 1;
+    const used = t.occupants.reduce((s, o) => s + o.share, 0);
+    const free = cap - used;
+    const canRebalance = !t.double && t.occupants.length === 1 && t.occupants[0].share >= 1;
+
+    if (t.occupants.length === 0) {
+      html += '<div class="hint" style="margin-bottom:10px">Пусто. Впишите имя или назначьте из вкладки «Участники».</div>';
+      html += '<div class="occ-edit-block" data-occ="0">' +
+        '<label>Имя <input type="text" id="tName0" class="wide" placeholder="Имя гостя..."></label>' +
+        '<label>Категория <input type="text" id="tCat0" class="wide" placeholder="категория"></label>' +
+        '</div>';
+    } else {
+      for (let i = 0; i < t.occupants.length; i++) {
+        const o = t.occupants[i];
+        const shareStr = o.share === 1 ? '1 стол' : o.share === 0.5 ? '½ стола' : o.share + ' ст.';
+        html += '<div class="occ-edit-block" data-occ="' + i + '">' +
+          '<div class="occ-edit-head">' +
+            '<span class="occ-edit-num">#' + (i + 1) + '</span>' +
+            '<span class="occ-share' + (o.share < 1 ? ' half' : '') + '">' + shareStr + '</span>' +
+            '<button class="occ-rm" data-rm-occ="' + i + '" title="Убрать" style="margin-left:auto">×</button>' +
+          '</div>' +
+          '<label>Имя <input type="text" id="tName' + i + '" class="wide" value="' + escapeAttr(o.name || '') + '"></label>' +
+          '<label>Категория <input type="text" id="tCat' + i + '" class="wide" value="' + escapeAttr(o.category || '') + '"></label>' +
+          '</div>';
+      }
+    }
+
+    if (free >= 0.5 - 0.01) {
+      html += '<button class="add-occ-btn" id="addOccBtn">＋ Добавить жильца</button>';
+    } else if (canRebalance) {
+      html += '<button class="add-occ-btn" id="splitOccBtn">⫼ Разделить стол на 2 (½ + ½)</button>';
+    }
+
+    html += '<label>Ширина <input type="number" id="tW" value="' + t.w + '" step="10" min="20"></label>' +
+      '<label>Высота <input type="number" id="tH" value="' + t.h + '" step="10" min="20"></label>' +
+      '<label>Угол <input type="number" id="tA" value="' + Math.round(t.angle) + '" step="1"></label>' +
+      '<label class="chk"><input type="checkbox" id="tD"' + (t.double ? ' checked' : '') + '> Двойной стол (×2 длина)</label>' +
+      '</div>' +
+      '<div class="sec"><button class="del-btn" id="delSel">Удалить стол</button></div>';
+    return html;
+  }
+
+  function multiTableSection(tables) {
+    const n = tables.length;
+    const sharedVal = (getter) => {
+      const v = getter(tables[0]);
+      for (let i = 1; i < n; i++) if (getter(tables[i]) !== v) return undefined;
+      return v;
+    };
+    const wVal = sharedVal(t => t.w), hVal = sharedVal(t => t.h);
+    const aVal = sharedVal(t => Math.round(t.angle));
+    const allDouble = tables.every(t => t.double);
+
+    return '<div class="sec"><h3>Столы<span class="badge">' + n + '</span></h3>' +
+      '<label>Ширина <input type="number" id="mW" value="' + (wVal !== undefined ? wVal : '') + '" step="10" min="20" placeholder="—"></label>' +
+      '<label>Высота <input type="number" id="mH" value="' + (hVal !== undefined ? hVal : '') + '" step="10" min="20" placeholder="—"></label>' +
+      '<label>Угол <input type="number" id="mA" value="' + (aVal !== undefined ? aVal : '') + '" step="1" placeholder="—"></label>' +
+      '<label class="chk"><input type="checkbox" id="mD"' + (allDouble ? ' checked' : '') + '> Двойной стол</label>' +
+      '<div class="hint" style="margin-top:8px">Пустое поле = разные значения.</div>' +
+      '</div>' +
+      '<div class="sec"><button class="del-btn" id="delSel">Удалить ' + n + ' стол(ов)</button></div>';
+  }
+
+  function wallSection(nW) {
+    return '<div class="sec"><h3>Стена' + (nW > 1 ? ' (' + nW + ')' : '') + '</h3>' +
+      '<div class="hint" style="margin-bottom:10px">Перетаскивайте стену мышью.</div>' +
+      '<button class="del-btn" id="delSel">Удалить стену</button></div>';
+  }
+
+  function bindPropsPanel() {
+    const roomW = document.getElementById('roomW');
+    const roomH = document.getElementById('roomH');
+    const fontSize = document.getElementById('fontSize');
+
+    if (roomW) roomW.addEventListener('change', () => {
+      state.room.w = Math.max(300, +roomW.value || 300);
+      pushHistory(); render(); renderPropsPanel();
+    });
+    if (roomH) roomH.addEventListener('change', () => {
+      state.room.h = Math.max(300, +roomH.value || 300);
+      pushHistory(); render(); renderPropsPanel();
+    });
+    if (fontSize) fontSize.addEventListener('change', () => {
+      state.fontSize = Math.max(6, Math.min(40, +fontSize.value || 14));
+      pushHistory(); render();
+    });
+
+    const nT = selection.tables.size, nW = selection.walls.size;
+
+    if (nT === 1 && nW === 0) {
+      const t = getTable([...selection.tables][0]);
+      if (t) {
+        const maxFields = Math.max(t.occupants.length, 1);
+
+        function ensureOccupant(idx) {
+          while (t.occupants.length <= idx) {
+            const cap = t.double ? 2 : 1;
+            const used = t.occupants.reduce((s, o) => s + o.share, 0);
+            const free = cap - used;
+            if (free < 0.5 - 0.01) break;
+            let share = Math.min(1, free);
+            share = Math.round(share * 2) / 2;
+            if (share < 0.5) share = 0.5;
+            t.occupants.push({ name: '', category: '', share: share, pid: null });
+          }
+        }
+
+        for (let i = 0; i < maxFields; i++) {
+          const nameEl = document.getElementById('tName' + i);
+          const catEl = document.getElementById('tCat' + i);
+
+          if (nameEl) {
+            nameEl.addEventListener('input', () => {
+              ensureOccupant(i);
+              if (t.occupants[i]) t.occupants[i].name = nameEl.value;
+              render();
+            });
+            nameEl.addEventListener('change', () => pushHistory());
+          }
+          if (catEl) {
+            catEl.addEventListener('input', () => {
+              ensureOccupant(i);
+              if (t.occupants[i]) t.occupants[i].category = catEl.value;
+              render();
+            });
+            catEl.addEventListener('change', () => pushHistory());
+          }
+        }
+
+        panelBody.querySelectorAll('[data-rm-occ]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = +btn.dataset.rmOcc;
+            t.occupants.splice(idx, 1);
+            pushHistory(); render(); renderPropsPanel();
+          });
+        });
+
+        const addBtn = document.getElementById('addOccBtn');
+        if (addBtn) {
+          addBtn.addEventListener('click', () => {
+            const cap = t.double ? 2 : 1;
+            const used = t.occupants.reduce((s, o) => s + o.share, 0);
+            const free = cap - used;
+            if (free < 0.5 - 0.01) return;
+            let share = Math.min(1, free);
+            share = Math.round(share * 2) / 2;
+            if (share < 0.5) share = 0.5;
+            t.occupants.push({ name: '', category: '', share: share, pid: null });
+            pushHistory(); render(); renderPropsPanel();
+            setTimeout(() => {
+              const el = document.getElementById('tName' + (t.occupants.length - 1));
+              if (el) el.focus();
+            }, 0);
+          });
+        }
+
+        const splitBtn = document.getElementById('splitOccBtn');
+        if (splitBtn) {
+          splitBtn.addEventListener('click', () => {
+            if (!t.double && t.occupants.length === 1 && t.occupants[0].share >= 1) {
+              t.occupants[0].share = 0.5;
+              t.occupants.push({ name: '', category: '', share: 0.5, pid: null });
+              pushHistory(); render(); renderPropsPanel();
+              setTimeout(() => {
+                const el = document.getElementById('tName1');
+                if (el) el.focus();
+              }, 0);
+            }
+          });
+        }
+
+        const tW = document.getElementById('tW');
+        const tH = document.getElementById('tH');
+        const tA = document.getElementById('tA');
+        const tD = document.getElementById('tD');
+
+        if (tW) tW.addEventListener('change', () => { t.w = Math.max(20, +tW.value || 20); pushHistory(); render(); });
+        if (tH) tH.addEventListener('change', () => { t.h = Math.max(20, +tH.value || 20); pushHistory(); render(); });
+        if (tA) tA.addEventListener('change', () => { t.angle = +tA.value || 0; pushHistory(); render(); });
+
+        if (tD) tD.addEventListener('change', () => {
+          const wasDouble = t.double;
+          const newDouble = tD.checked;
+
+          if (newDouble && !wasDouble) {
+            t.w = Math.max(20, t.w * 2);
+            t.double = true;
+          } else if (!newDouble && wasDouble) {
+            const total = t.occupants.reduce((s, o) => s + o.share, 0);
+            if (total > 1 + 0.01) {
+              alert('Нельзя превратить в обычный стол: суммарная доля жильцов ' + total.toFixed(1) +
+                ' (максимум для обычного стола = 1).\nУберите лишних или переназначьте.');
+              tD.checked = true;
+              return;
+            }
+            t.w = Math.max(20, Math.round(t.w / 2));
+            t.double = false;
+          }
+
+          pushHistory(); render(); renderPropsPanel();
+        });
+      }
+    }
+
+    if (nT > 1 && nW === 0) {
+      const tables = getSelectedTables();
+      const mW = document.getElementById('mW');
+      const mH = document.getElementById('mH');
+      const mA = document.getElementById('mA');
+      const mD = document.getElementById('mD');
+      if (mW) mW.addEventListener('change', () => {
+        if (mW.value === '') return;
+        const v = Math.max(20, +mW.value || 20);
+        tables.forEach(t => t.w = v);
+        pushHistory(); render(); renderPropsPanel();
+      });
+      if (mH) mH.addEventListener('change', () => {
+        if (mH.value === '') return;
+        const v = Math.max(20, +mH.value || 20);
+        tables.forEach(t => t.h = v);
+        pushHistory(); render(); renderPropsPanel();
+      });
+      if (mA) mA.addEventListener('change', () => {
+        if (mA.value === '') return;
+        const v = +mA.value || 0;
+        tables.forEach(t => t.angle = v);
+        pushHistory(); render(); renderPropsPanel();
+      });
+      if (mD) {
+        const anyD = tables.some(t => t.double), allD = tables.every(t => t.double);
+        mD.indeterminate = anyD && !allD;
+        mD.checked = allD;
+        mD.addEventListener('change', () => {
+          const newDouble = mD.checked;
+          tables.forEach(t => {
+            if (newDouble && !t.double) {
+              t.w = t.w * 2; t.double = true;
+            } else if (!newDouble && t.double) {
+              const total = t.occupants.reduce((s, o) => s + o.share, 0);
+              if (total <= 1 + 0.01) {
+                t.w = Math.max(20, Math.round(t.w / 2));
+                t.double = false;
+              }
+            }
+          });
+          pushHistory(); render(); renderPropsPanel();
+        });
+      }
+    }
+
+    const del = document.getElementById('delSel');
+    if (del) del.addEventListener('click', deleteSelected);
+  }
+
+  // ---------- Панель: участники ----------
+  function renderParticipantsPanel() {
+    let html = '';
+
+    html += '<div class="p-load-row">' +
+      '<button id="pLoadXlsx">📂 Загрузить XLSX</button>' +
+      '<button id="pLoadCsv" class="csv">📋 Вставить CSV</button>' +
+      '</div>';
+
+    if (state.participants.length === 0) {
+      html += '<div class="p-empty">Список участников пуст.<br>Загрузите XLSX или вставьте CSV.</div>';
+    } else {
+      html += '<input class="p-search" id="pSearch" type="text" placeholder="Поиск по имени / категории..." value="' + escapeAttr(participantSearch) + '">';
+
+      const counts = { all: state.participants.length, assigned: 0, free: 0 };
+      state.participants.forEach(p => {
+        if (participantStatus(p) === 'done') counts.assigned++;
+        if (participantStatus(p) === 'none') counts.free++;
+      });
+
+      html += '<div class="p-filters">' +
+        '<button data-filter="all"' + (participantFilter === 'all' ? ' class="active"' : '') + '>Все (' + counts.all + ')</button>' +
+        '<button data-filter="assigned"' + (participantFilter === 'assigned' ? ' class="active"' : '') + '>Назнач. (' + counts.assigned + ')</button>' +
+        '<button data-filter="free"' + (participantFilter === 'free' ? ' class="active"' : '') + '>Свободно (' + counts.free + ')</button>' +
+        '</div>';
+
+      const q = participantSearch.trim().toLowerCase();
+      const filtered = state.participants.filter(p => {
+        const st = participantStatus(p);
+        if (participantFilter === 'assigned' && st !== 'done') return false;
+        if (participantFilter === 'free' && st !== 'none') return false;
+        if (q && !p.name.toLowerCase().includes(q) && !p.category.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      html += '<div class="p-list">';
+      if (filtered.length === 0) {
+        html += '<div class="p-empty">Ничего не найдено</div>';
+      } else {
+        filtered.forEach(p => {
+          const st = participantStatus(p);
+          const assigned = getAssignedShare(p.pid);
+          const total = p.tablesCount;
+          const isActive = assignMode && assignMode.pid === p.pid;
+          const cls = 'p-item' + (st === 'done' ? ' full' : '') + (isActive ? ' active' : '');
+          let statusStr, statusCls;
+          if (st === 'done') { statusStr = '● ' + total.toFixed(1).replace('.0', '') + '/' + total.toFixed(1).replace('.0', ''); statusCls = 'done'; }
+          else if (st === 'partial') { statusStr = '◐ ' + assigned.toFixed(1).replace('.0', '') + '/' + total.toFixed(1).replace('.0', ''); statusCls = 'partial'; }
+          else { statusStr = '○ 0/' + total.toFixed(1).replace('.0', ''); statusCls = 'none'; }
+
+          html += '<div class="' + cls + '" data-pid="' + p.pid + '">' +
+            '<div class="p-num">№ ' + escapeAttr(p.num) + '</div>' +
+            '<div class="p-name">' + escapeAttr(p.name) + '</div>' +
+            '<div class="p-meta">' +
+            (p.category ? '<span class="p-cat">' + escapeAttr(p.category) + '</span>' : '') +
+            '<span class="p-status ' + statusCls + '">' + statusStr + '</span>' +
+            '</div>' +
+            (p.notes ? '<div class="p-notes">' + escapeAttr(p.notes) + '</div>' : '') +
+            '</div>';
+        });
+      }
+      html += '</div>';
+    }
+
+    panelBody.innerHTML = html;
+    bindParticipantsPanel();
+  }
+
+  function bindParticipantsPanel() {
+    const loadXlsx = document.getElementById('pLoadXlsx');
+    const loadCsv = document.getElementById('pLoadCsv');
+    const search = document.getElementById('pSearch');
+
+    if (loadXlsx) loadXlsx.addEventListener('click', () => {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = '.xlsx,.xls,.csv';
+      inp.onchange = () => {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        if (/\.csv$/i.test(f.name)) {
+          const r = new FileReader();
+          r.onload = () => applyParticipantRows(parseCSV(r.result));
+          r.readAsText(f);
+        } else {
+          parseXLSX(f);
+        }
+      };
+      inp.click();
+    });
+
+    if (loadCsv) loadCsv.addEventListener('click', openCsvModal);
+
+    if (search) {
+      search.addEventListener('input', () => {
+        participantSearch = search.value;
+        renderParticipantsPanel();
+        const inp = document.getElementById('pSearch');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      });
+    }
+
+    panelBody.querySelectorAll('.p-filters button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        participantFilter = btn.dataset.filter;
+        renderParticipantsPanel();
+      });
+    });
+
+    panelBody.querySelectorAll('.p-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const pid = item.dataset.pid;
+        if (assignMode && assignMode.pid === pid) cancelAssign();
+        else startAssign(pid);
+      });
+    });
+  }
+
+  function openCsvModal() {
+    const modal = document.createElement('div');
+    modal.className = 'csv-modal';
+    modal.innerHTML = '<div class="box">' +
+      '<h3>Вставьте CSV</h3>' +
+      '<div class="hint" style="margin-bottom:8px">' +
+      'Скопируйте данные из Excel (Ctrl+C) и вставьте сюда — разделитель табуляции или запятая. ' +
+      'Первая строка — заголовки (ФИО, Категория, ...).' +
+      '</div>' +
+      '<textarea id="csvArea" placeholder="№\tФИО\tКатегория\t...\n1\tНикольская Лина\tукрашения\t..."></textarea>' +
+      '<div class="btns">' +
+      '<button id="csvCancel">Отмена</button>' +
+      '<button class="primary" id="csvOk">Загрузить</button>' +
+      '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    modal.querySelector('#csvCancel').addEventListener('click', () => modal.remove());
+    modal.querySelector('#csvOk').addEventListener('click', () => {
+      const text = modal.querySelector('#csvArea').value;
+      if (!text.trim()) { alert('Пусто.'); return; }
+      applyParticipantRows(parseCSV(text));
+      modal.remove();
+    });
+  }
+
+  // ---------- Действия ----------
+  function addTable(isDouble) {
+    if (state.tables.length >= MAX_TABLES) { alert('Достигнут лимит ' + MAX_TABLES + ' столов.'); return; }
+    const w = isDouble ? 120 : 60, h = 40;
+    const spot = findFreeSpot(w, h);
+    const t = { id: uid(), x: spot.x, y: spot.y, w, h, angle: 0, double: !!isDouble, occupants: [] };
+    state.tables.push(t);
+    clearSelection();
+    selection.tables.add(t.id);
+    pushHistory(); render(); renderPanel();
+  }
+
+  function deleteSelected() {
+    if (selection.tables.size === 0 && selection.walls.size === 0) return;
+    state.tables = state.tables.filter(t => !selection.tables.has(t.id));
+    state.walls = state.walls.filter(w => !selection.walls.has(w.id));
+    clearSelection();
+    pushHistory(); render(); renderPanel();
+  }
+
+  function copySelected() {
+    const tables = getSelectedTables(), walls = getSelectedWalls();
+    if (tables.length === 0 && walls.length === 0) return;
+    let ax = 0, ay = 0;
+    if (tables.length > 0) { ax = tables[0].x; ay = tables[0].y; }
+    else if (walls.length > 0) { ax = walls[0].x1; ay = walls[0].y1; }
+    clipboard = {
+      tables: tables.map(t => ({
+        dx: t.x - ax, dy: t.y - ay, w: t.w, h: t.h, angle: t.angle, double: t.double,
+        occupants: t.occupants.map(o => ({ ...o }))
+      })),
+      walls: walls.map(w => ({ dx1: w.x1 - ax, dy1: w.y1 - ay, dx2: w.x2 - ax, dy2: w.y2 - ay })),
+      anchorX: ax, anchorY: ay, pasteCount: 0
+    };
+    updateToolbarButtons();
+  }
+
+  function paste() {
+    if (!clipboard) return;
+    if (state.tables.length + clipboard.tables.length > MAX_TABLES) { alert('Превышен лимит ' + MAX_TABLES + ' столов.'); return; }
+    clipboard.pasteCount++;
+    const off = PASTE_OFFSET * clipboard.pasteCount;
+    const px = clipboard.anchorX + off, py = clipboard.anchorY + off;
+    clearSelection();
+    for (const d of clipboard.tables) {
+      const t = {
+        id: uid(), x: snapVal(px + d.dx), y: snapVal(py + d.dy),
+        w: d.w, h: d.h, angle: d.angle, double: d.double,
+        occupants: d.occupants.map(o => ({ ...o }))
+      };
+      state.tables.push(t);
+      selection.tables.add(t.id);
+    }
+    for (const d of clipboard.walls) {
+      const w = { id: uid(), x1: snapVal(px + d.dx1), y1: snapVal(py + d.dy1), x2: snapVal(px + d.dx2), y2: snapVal(py + d.dy2) };
+      state.walls.push(w);
+      selection.walls.add(w.id);
+    }
+    pushHistory(); render(); renderPanel();
+  }
+
+  function duplicateSelected() {
+    const tables = getSelectedTables(), walls = getSelectedWalls();
+    if (tables.length === 0 && walls.length === 0) return;
+    if (state.tables.length + tables.length > MAX_TABLES) { alert('Достигнут лимит ' + MAX_TABLES + ' столов.'); return; }
+    clearSelection();
+    for (const src of tables) {
+      const t = {
+        id: uid(), x: snapVal(src.x + PASTE_OFFSET), y: snapVal(src.y + PASTE_OFFSET),
+        w: src.w, h: src.h, angle: src.angle, double: src.double,
+        occupants: src.occupants.map(o => ({ ...o }))
+      };
+      state.tables.push(t);
+      selection.tables.add(t.id);
+    }
+    for (const src of walls) {
+      const w = {
+        id: uid(), x1: snapVal(src.x1 + PASTE_OFFSET), y1: snapVal(src.y1 + PASTE_OFFSET),
+        x2: snapVal(src.x2 + PASTE_OFFSET), y2: snapVal(src.y2 + PASTE_OFFSET)
+      };
+      state.walls.push(w);
+      selection.walls.add(w.id);
+    }
+    pushHistory(); render(); renderPanel();
+  }
+
+  function updateToolbarButtons() {
+    const hasSel = selection.tables.size > 0 || selection.walls.size > 0;
+    const hasClip = !!clipboard && (clipboard.tables.length + clipboard.walls.length > 0);
+    document.getElementById('btnCopy').disabled = !hasSel;
+    document.getElementById('btnPaste').disabled = !hasClip;
+    document.getElementById('btnDuplicate').disabled = !hasSel;
+    document.getElementById('btnDelete').disabled = !hasSel;
+  }
+
+  function setTool(t) {
+    tool = t;
+    document.getElementById('btnSelect').classList.toggle('active', t === 'select');
+    document.getElementById('btnWall').classList.toggle('active', t === 'wall');
+    cv.style.cursor = t === 'wall' ? 'crosshair' : (assignMode ? 'pointer' : 'default');
+  }
+
+  // ---------- Inline-редактор имени ----------
+  function openNameEditor(t) {
+    nameInput.value = t.occupants[0] ? t.occupants[0].name : '';
+    nameInput.style.left = (cv.offsetLeft + PAD + t.x) + 'px';
+    nameInput.style.top = (cv.offsetTop + PAD + t.y) + 'px';
+    nameInput.style.display = 'block';
+    editingTableId = t.id;
+    setTimeout(() => { nameInput.focus(); nameInput.select(); }, 0);
+  }
+
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') nameInput.blur(); });
+  nameInput.addEventListener('blur', () => {
+    if (editingTableId) {
+      const t = getTable(editingTableId);
+      if (t) {
+        const v = nameInput.value.trim();
+        if (t.occupants.length === 0) {
+          if (v) t.occupants.push({ name: v, category: '', share: 1, pid: null });
+        } else {
+          t.occupants[0].name = v;
+        }
+        pushHistory(); render(); renderPanel();
+      }
+      editingTableId = null;
+    }
+    nameInput.style.display = 'none';
+  });
+
+  function toWorld(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left - PAD, y: e.clientY - r.top - PAD };
+  }
+
+  function startMoveDrag(p, clickedTableId, clickedWallId) {
+    drag = {
+      type: 'move',
+      tables: getSelectedTables().map(t => ({ id: t.id, sx: t.x, sy: t.y })),
+      walls: getSelectedWalls().map(w => ({ id: w.id, sx1: w.x1, sy1: w.y1, sx2: w.x2, sy2: w.y2 })),
+      startMouse: { x: p.x, y: p.y }, moved: false,
+      clickedTableId: clickedTableId || null,
+      clickedWallId: clickedWallId || null
+    };
+  }
+
+  // ---------- Указатель ----------
+  function onDown(e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const p = toWorld(e);
+    if (editingTableId) nameInput.blur();
+
+    if (tool === 'wall') {
+      const sp = snapPt(p);
+      drag = { type: 'wall', x1: sp.x, y1: sp.y, x2: sp.x, y2: sp.y };
+      pendingWall = drag;
+      return;
+    }
+
+    if (assignMode) {
+      const t = hitTable(p.x, p.y);
+      if (t) { tryAssignAt(t); return; }
+      return;
+    }
+
+    if (selection.tables.size === 1) {
+      const t = getTable([...selection.tables][0]);
+      if (t && dist(p, rotateHandleWorld(t)) <= 15) {
+        drag = { type: 'rotate', id: t.id, startAngle: t.angle, startMouse: Math.atan2(p.y - t.y, p.x - t.x) * 180 / Math.PI };
+        return;
+      }
+    }
+
+    const t = hitTable(p.x, p.y);
+    if (t) {
+      if (e.shiftKey) {
+        if (selection.tables.has(t.id)) selection.tables.delete(t.id);
+        else selection.tables.add(t.id);
+        render(); renderPanel(); return;
+      }
+      if (!selection.tables.has(t.id)) { clearSelection(); selection.tables.add(t.id); }
+      startMoveDrag(p, t.id, null);
+      render(); renderPanel();
+      return;
+    }
+
+    const w = hitWall(p);
+    if (w) {
+      if (e.shiftKey) {
+        if (selection.walls.has(w.id)) selection.walls.delete(w.id);
+        else selection.walls.add(w.id);
+        render(); renderPanel(); return;
+      }
+      if (!selection.walls.has(w.id)) { clearSelection(); selection.walls.add(w.id); }
+      startMoveDrag(p, null, w.id);
+      render(); renderPanel();
+      return;
+    }
+
+    if (!e.shiftKey) clearSelection();
+    drag = { type: 'marquee', start: { x: p.x, y: p.y }, current: { x: p.x, y: p.y }, additive: e.shiftKey };
+    render(); renderPanel();
+  }
+
+  function onMove(e) {
+    if (!drag) return;
+    e.preventDefault();
+    const p = toWorld(e);
+
+    if (drag.type === 'wall') {
+      const sp = snapPt(p);
+      drag.x2 = sp.x; drag.y2 = sp.y;
+      pendingWall = drag; render(); return;
+    }
+    if (drag.type === 'marquee') { drag.current = { x: p.x, y: p.y }; render(); return; }
+    if (drag.type === 'move') {
+      const dx = Math.round((p.x - drag.startMouse.x) / GRID) * GRID;
+      const dy = Math.round((p.y - drag.startMouse.y) / GRID) * GRID;
+      if (dx !== 0 || dy !== 0) drag.moved = true;
+      for (const it of drag.tables) { const t = getTable(it.id); if (t) { t.x = it.sx + dx; t.y = it.sy + dy; } }
+      for (const it of drag.walls) { const w = getWall(it.id); if (w) { w.x1 = it.sx1 + dx; w.y1 = it.sy1 + dy; w.x2 = it.sx2 + dx; w.y2 = it.sy2 + dy; } }
+      render(); return;
+    }
+    if (drag.type === 'rotate') {
+      const t = getTable(drag.id);
+      if (!t) return;
+      const ang = Math.atan2(p.y - t.y, p.x - t.x) * 180 / Math.PI;
+      let a = drag.startAngle + (ang - drag.startMouse);
+      if (e.shiftKey) a = Math.round(a / 15) * 15;
+      t.angle = a;
+      const tA = document.getElementById('tA');
+      if (tA) tA.value = Math.round(t.angle);
+      render();
+    }
+  }
+
+  function onUp() {
+    if (!drag) return;
+
+    if (drag.type === 'wall') {
+      pendingWall = null;
+      const len = Math.hypot(drag.x2 - drag.x1, drag.y2 - drag.y1);
+      if (len >= GRID) {
+        state.walls.push({ id: uid(), x1: drag.x1, y1: drag.y1, x2: drag.x2, y2: drag.y2 });
+        pushHistory();
+      }
+      drag = null; render(); renderPanel(); return;
+    }
+
+    if (drag.type === 'marquee') {
+      const x1 = Math.min(drag.start.x, drag.current.x), y1 = Math.min(drag.start.y, drag.current.y);
+      const x2 = Math.max(drag.start.x, drag.current.x), y2 = Math.max(drag.start.y, drag.current.y);
+      if (x2 - x1 >= 4 || y2 - y1 >= 4) {
+        for (const t of state.tables)
+          if (t.x >= x1 && t.x <= x2 && t.y >= y1 && t.y <= y2) selection.tables.add(t.id);
+        for (const w of state.walls)
+          if ((w.x1 >= x1 && w.x1 <= x2 && w.y1 >= y1 && w.y1 <= y2) ||
+              (w.x2 >= x1 && w.x2 <= x2 && w.y2 >= y1 && w.y2 <= y2)) selection.walls.add(w.id);
+      }
+      drag = null; render(); renderPanel(); return;
+    }
+
+    if (drag.type === 'move') {
+      if (drag.moved) pushHistory();
+      else {
+        if (drag.clickedTableId && (selection.tables.size > 1 || selection.walls.size > 0)) {
+          clearSelection(); selection.tables.add(drag.clickedTableId);
+        } else if (drag.clickedWallId && (selection.walls.size > 1 || selection.tables.size > 0)) {
+          clearSelection(); selection.walls.add(drag.clickedWallId);
+        }
+      }
+      drag = null; render(); renderPanel(); return;
+    }
+
+    if (drag.type === 'rotate') pushHistory();
+    drag = null; render(); renderPanel();
+  }
+
+  cv.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+
+  cv.addEventListener('dblclick', e => {
+    if (tool !== 'select' || assignMode) return;
+    const p = toWorld(e);
+    const t = hitTable(p.x, p.y);
+    if (t) {
+      clearSelection(); selection.tables.add(t.id);
+      render(); renderPanel();
+      openNameEditor(t);
+    }
+  });
+
+  // ---------- Клавиатура ----------
+  window.addEventListener('keydown', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    if (e.key === 'Escape') {
+      if (assignMode) { cancelAssign(); return; }
+      if (drag) {
+        if (drag.type === 'move') {
+          for (const it of drag.tables) { const t = getTable(it.id); if (t) { t.x = it.sx; t.y = it.sy; } }
+          for (const it of drag.walls) { const w = getWall(it.id); if (w) { w.x1 = it.sx1; w.y1 = it.sy1; w.x2 = it.sx2; w.y2 = it.sy2; } }
+        } else if (drag.type === 'rotate') {
+          const t = getTable(drag.id); if (t) t.angle = drag.startAngle;
+        } else if (drag.type === 'wall') pendingWall = null;
+        drag = null; render(); renderPanel(); return;
+      }
+      if (tool === 'wall') setTool('select');
+      clearSelection(); render(); renderPanel(); return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (selection.tables.size > 0 || selection.walls.size > 0) { e.preventDefault(); deleteSelected(); }
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      if (selection.tables.size > 0 || selection.walls.size > 0) { e.preventDefault(); copySelected(); }
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { e.preventDefault(); paste(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault(); clearSelection();
+      state.tables.forEach(t => selection.tables.add(t.id));
+      state.walls.forEach(w => selection.walls.add(w.id));
+      render(); renderPanel();
+    }
+  });
+
+  // ---------- Тулбар ----------
+  document.getElementById('btnSelect').addEventListener('click', () => setTool('select'));
+  document.getElementById('btnWall').addEventListener('click', () => setTool('wall'));
+  document.getElementById('btnAdd').addEventListener('click', () => addTable(false));
+  document.getElementById('btnAddDouble').addEventListener('click', () => addTable(true));
+  document.getElementById('btnDelete').addEventListener('click', deleteSelected);
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+  document.getElementById('btnCopy').addEventListener('click', copySelected);
+  document.getElementById('btnPaste').addEventListener('click', paste);
+  document.getElementById('btnDuplicate').addEventListener('click', duplicateSelected);
+  document.getElementById('btnClear').addEventListener('click', () => {
+    if (!confirm('Удалить все столы и стены в текущей раскладке?')) return;
+    state.tables = []; state.walls = []; clearSelection();
+    pushHistory(); render(); renderPanel();
+  });
+  document.getElementById('btnPrintPreview').addEventListener('click', function () {
+    showPrintPreview = !showPrintPreview;
+    this.classList.toggle('active', showPrintPreview);
+    render();
+  });
+
+  document.getElementById('btnExportJSON').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const safe = (projects.layouts[projects.currentId].name || 'layout').replace(/[^\w\-а-яА-ЯёЁ ]+/g, '').trim().replace(/\s+/g, '-');
+    a.download = (safe || 'table-layout') + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  document.getElementById('btnImportJSON').addEventListener('click', () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = normalize(JSON.parse(r.result));
+          if (!d) throw new Error('bad');
+          const cur = projects.layouts[projects.currentId];
+          if (!confirm('Загрузить «' + f.name + '» в текущую раскладку «' + cur.name + '»?\nТекущее содержимое будет заменено.')) return;
+          state.room = d.room; state.tables = d.tables; state.walls = d.walls;
+          state.fontSize = d.fontSize; state.participants = d.participants || [];
+          cur.name = f.name.replace(/\.json$/i, '') || cur.name;
+          clearSelection(); history = [snapshot()]; histIdx = 0;
+          renderProjectBar(); render(); renderPanel(); save();
+        } catch (err) { alert('Не удалось загрузить файл: неверный формат.'); }
+      };
+      r.readAsText(f);
+    };
+    inp.click();
+  });
+
+  // ---------- Экспорт PNG (без белых полей, 2480×3508 @ 300 DPI) ----------
+  function exportPNG() {
+    const off = document.createElement('canvas');
+    off.width = A4_EXPORT_W;
+    off.height = A4_EXPORT_H;
+    const octx = off.getContext('2d');
+
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, A4_EXPORT_W, A4_EXPORT_H);
+
+    const scaleX = A4_EXPORT_W / state.room.w;
+    const scaleY = A4_EXPORT_H / state.room.h;
+
+    octx.save();
+    octx.scale(scaleX, scaleY);
+
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, state.room.w, state.room.h);
+
+    drawAllContent(octx);
+
+    const lw = 3 / Math.min(scaleX, scaleY);
+    octx.strokeStyle = '#555';
+    octx.lineWidth = lw;
+    octx.strokeRect(lw / 2, lw / 2, state.room.w - lw, state.room.h - lw);
+
+    octx.restore();
+
+    off.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const safe = (projects.layouts[projects.currentId].name || 'layout')
+        .replace(/[^\w\-а-яА-ЯёЁ ]+/g, '').trim().replace(/\s+/g, '-');
+      a.download = (safe || 'table-layout') + '-A4-portrait.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }, 'image/png');
+  }
+  document.getElementById('btnExportPNG').addEventListener('click', exportPNG);
+
+  // ---------- Проекты ----------
+  function renderProjectBar() {
+    layoutSelect.innerHTML = '';
+    for (const id in projects.layouts) {
+      const opt = document.createElement('option');
+      opt.value = id; opt.textContent = projects.layouts[id].name;
+      if (id === projects.currentId) opt.selected = true;
+      layoutSelect.appendChild(opt);
+    }
+    const cur = projects.layouts[projects.currentId];
+    if (cur && cur.updated) {
+      projectMeta.textContent = 'изменено: ' + new Date(cur.updated).toLocaleString('ru-RU');
+    }
+    document.getElementById('btnDeleteLayout').disabled = Object.keys(projects.layouts).length <= 1;
+  }
+
+  function switchLayout(id) {
+    if (id === projects.currentId || !projects.layouts[id]) return;
+    save();
+    projects.currentId = id;
+    state = projects.layouts[id].data;
+    clearSelection(); cancelAssign();
+    history = [snapshot()]; histIdx = 0;
+    layoutSelect.value = id;
+    render(); renderPanel(); renderProjectBar(); save();
+  }
+
+  function newLayout() {
+    const defName = 'Раскладка ' + (Object.keys(projects.layouts).length + 1);
+    const name = prompt('Название новой раскладки:', defName);
+    if (name === null) return;
+    const finalName = (name || '').trim() || defName;
+    save();
+    const id = uid();
+    projects.layouts[id] = { name: finalName, data: defaultLayout(), updated: Date.now() };
+    projects.currentId = id;
+    state = projects.layouts[id].data;
+    clearSelection(); cancelAssign();
+    history = [snapshot()]; histIdx = 0;
+    renderProjectBar(); render(); renderPanel(); save();
+  }
+
+  function renameLayout() {
+    const cur = projects.layouts[projects.currentId];
+    const name = prompt('Название раскладки:', cur.name);
+    if (name === null) return;
+    const finalName = (name || '').trim();
+    if (!finalName) return;
+    cur.name = finalName;
+    save(); renderProjectBar();
+  }
+
+  function deleteLayout() {
+    if (Object.keys(projects.layouts).length <= 1) { alert('Нельзя удалить единственную раскладку.'); return; }
+    const cur = projects.layouts[projects.currentId];
+    if (!confirm('Удалить раскладку «' + cur.name + '»? Это действие нельзя отменить.')) return;
+    delete projects.layouts[projects.currentId];
+    projects.currentId = Object.keys(projects.layouts)[0];
+    state = projects.layouts[projects.currentId].data;
+    clearSelection(); cancelAssign();
+    history = [snapshot()]; histIdx = 0;
+    renderProjectBar(); render(); renderPanel(); save();
+  }
+
+  layoutSelect.addEventListener('change', () => switchLayout(layoutSelect.value));
+  document.getElementById('btnNewLayout').addEventListener('click', newLayout);
+  document.getElementById('btnRenameLayout').addEventListener('click', renameLayout);
+  document.getElementById('btnDeleteLayout').addEventListener('click', deleteLayout);
+
+  // ---------- GitHub ----------
+  function toBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function fromBase64(str) {
+    const bin = atob(str.replace(/\s/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function encPath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+
+  function getGithubToken() {
+    try {
+      const raw = localStorage.getItem(GH_KEY);
+      if (!raw) return '';
+      const c = JSON.parse(raw);
+      return c && c.token ? c.token : '';
+    } catch (e) { return ''; }
+  }
+  function setGithubToken(token) {
+    if (!token) localStorage.removeItem(GH_KEY);
+    else localStorage.setItem(GH_KEY, JSON.stringify({ token }));
+  }
+  function getGithubConfig() {
+    const token = getGithubToken();
+    if (!token) return null;
+    return {
+      owner: GH_OWNER,
+      repo: GH_REPO,
+      branch: GH_BRANCH,
+      path: GH_PATH,
+      token: token
+    };
+  }
+
+  function openGithubSettings() {
+    const token = getGithubToken();
+    const modal = document.createElement('div');
+    modal.className = 'gh-modal';
+    modal.innerHTML =
+      '<div class="box">' +
+        '<h3>Настройки GitHub</h3>' +
+        '<div class="warn">' +
+          '⚠ <b>Токен хранится в localStorage браузера.</b> Не используйте на общем компьютере.<br>' +
+          '⚠ Репозиторий публичный — <code>' + GH_PATH + '</code> виден всем в интернете.<br>' +
+          'ℹ Как сделать токен: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.<br>' +
+          'Repository access: <b>Only select repositories</b> → <code>' + GH_OWNER + '/' + GH_REPO + '</code>. ' +
+          'Permissions: <b>Contents → Read and write</b>.' +
+        '</div>' +
+        '<div class="gh-target">' +
+          'Репозиторий: <b>' + GH_OWNER + '/' + GH_REPO + '</b><br>' +
+          'Ветка: <b>' + GH_BRANCH + '</b><br>' +
+          'Файл: <b>' + GH_PATH + '</b>' +
+        '</div>' +
+        '<label>Personal Access Token<input id="ghToken" type="password" value="' + escapeAttr(token) + '" placeholder="github_pat_..."></label>' +
+        '<div class="btns">' +
+          '<button id="ghClear">Очистить</button>' +
+          '<button id="ghCancel">Отмена</button>' +
+          '<button class="primary" id="ghSave">Сохранить</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    modal.querySelector('#ghCancel').addEventListener('click', () => modal.remove());
+    modal.querySelector('#ghClear').addEventListener('click', () => {
+      if (!confirm('Удалить токен из браузера?')) return;
+      setGithubToken('');
+      modal.remove();
+      alert('Токен очищен.');
+    });
+    modal.querySelector('#ghSave').addEventListener('click', () => {
+      const token = modal.querySelector('#ghToken').value.trim();
+      if (!token) { alert('Вставьте токен.'); return; }
+      setGithubToken(token);
+      modal.remove();
+      alert('Токен сохранён.');
+    });
+  }
+
+  async function fetchLayoutFromPages() {
+    try {
+      const r = await fetch('./' + GH_PATH + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) {
+        alert('Файл ' + GH_PATH + ' не найден по адресу ./' + GH_PATH + ' (HTTP ' + r.status + ').\n\nЕсли файл ещё не создан — сохрани его через «☁ В репо».');
+        return null;
+      }
+      return await r.text();
+    } catch (e) {
+      alert('Не удалось загрузить ' + GH_PATH + ': ' + e.message);
+      return null;
+    }
+  }
+
+  async function loadFromGithub() {
+    const c = getGithubConfig();
+    let content = null;
+
+    if (c) {
+      try {
+        const url = 'https://api.github.com/repos/' + c.owner + '/' + c.repo + '/contents/' + encPath(c.path) + '?ref=' + encodeURIComponent(c.branch);
+        const r = await fetch(url, {
+          headers: {
+            'Authorization': 'Bearer ' + c.token,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28'
+          }
+        });
+        if (r.ok) {
+          const data = await r.json();
+          content = fromBase64(data.content);
+        } else {
+          const err = await r.json().catch(() => ({}));
+          if (!confirm('GitHub API вернул ошибку: ' + (err.message || r.status) + '\nПопробовать через прямую ссылку GitHub Pages (./' + GH_PATH + ')?')) return;
+        }
+      } catch (e) {
+        if (!confirm('Ошибка GitHub API: ' + e.message + '\nПопробовать через прямую ссылку?')) return;
+      }
+    }
+
+    if (!content) content = await fetchLayoutFromPages();
+    if (!content) return;
+
+    try {
+      const d = normalize(JSON.parse(content));
+      if (!d) throw new Error('неверный формат');
+
+      const replace = confirm(
+        'Загрузить раскладку из репозитория?\n\n' +
+        'OK — заменить текущую раскладку.\n' +
+        'Отмена — создать новую раскладку.'
+      );
+      if (replace) {
+        state.room = d.room;
+        state.tables = d.tables;
+        state.walls = d.walls;
+        state.fontSize = d.fontSize;
+        state.participants = d.participants || [];
+        clearSelection();
+        cancelAssign();
+        history = [snapshot()];
+        histIdx = 0;
+        render(); renderPanel(); save();
+      } else {
+        const id = uid();
+        const name = 'Из репо ' + new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        projects.layouts[id] = { name, data: d, updated: Date.now() };
+        projects.currentId = id;
+        state = projects.layouts[id].data;
+        clearSelection();
+        cancelAssign();
+        history = [snapshot()];
+        histIdx = 0;
+        renderProjectBar(); render(); renderPanel(); save();
+      }
+      alert('✓ Загружено: ' + d.tables.length + ' столов, ' + (d.participants.length || 0) + ' участников.');
+    } catch (e) {
+      alert('Не удалось разобрать ' + GH_PATH + ': ' + e.message);
+    }
+  }
+
+  async function saveToGithub() {
+    const c = getGithubConfig();
+    if (!c) {
+      if (confirm('Токен GitHub не задан. Открыть настройки?')) openGithubSettings();
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveRepo');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '☁ …';
+
+    try {
+      const content = JSON.stringify(state, null, 2);
+      const url = 'https://api.github.com/repos/' + c.owner + '/' + c.repo + '/contents/' + encPath(c.path);
+      const headers = {
+        'Authorization': 'Bearer ' + c.token,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      };
+
+      let sha = null;
+      try {
+        const r = await fetch(url + '?ref=' + encodeURIComponent(c.branch), { headers });
+        if (r.ok) { const data = await r.json(); sha = data.sha; }
+      } catch (e) {}
+
+      const body = {
+        message: 'Update ' + GH_PATH + ' (' + new Date().toLocaleString('ru-RU') + ')',
+        content: toBase64(content),
+        branch: c.branch
+      };
+      if (sha) body.sha = sha;
+
+      const r = await fetch(url, {
+        method: 'PUT',
+        headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body)
+      });
+
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.message || ('HTTP ' + r.status));
+      }
+
+      alert(
+        '✓ Сохранено в ' + c.owner + '/' + c.repo + '/' + c.path + ' (' + c.branch + ')\n\n' +
+        'GitHub Pages обновится через 1–2 минуты.\n' +
+        'Если не видно сразу — обнови страницу с Ctrl+F5.'
+      );
+    } catch (e) {
+      alert(
+        'Ошибка сохранения: ' + e.message + '\n\n' +
+        'Проверь:\n' +
+        '• Токен действителен и не истёк\n' +
+        '• У токена есть право Contents: Read and write\n' +
+        '• Репозиторий и ветка существуют\n' +
+        '• Файл не заблокирован branch protection\n' +
+        '• У владельца токена есть доступ к репозиторию'
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
+  document.getElementById('btnGithubSettings').addEventListener('click', openGithubSettings);
+  document.getElementById('btnLoadRepo').addEventListener('click', loadFromGithub);
+  document.getElementById('btnSaveRepo').addEventListener('click', saveToGithub);
+
+  // ---------- Старт ----------
+  async function init() {
+    projects = loadProjects();
+    state = projects.layouts[projects.currentId].data;
+
+    const isEmpty = !state.tables.length && !state.walls.length && !state.participants.length;
+    if (isEmpty && location.protocol !== 'file:') {
+      try {
+        const r = await fetch('./' + GH_PATH + '?t=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) {
+          const d = normalize(JSON.parse(await r.text()));
+          if (d && (d.tables.length || d.walls.length || d.participants.length)) {
+            projects.layouts[projects.currentId].data = d;
+            state = d;
+          }
+        }
+      } catch (e) {}
+    }
+
+    history = [snapshot()];
+    histIdx = 0;
+    setTool('select');
+    renderProjectBar();
+    render();
+    renderPanel();
+    save();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
