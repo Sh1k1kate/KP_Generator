@@ -190,21 +190,36 @@
   .p-empty { text-align: center; color: #8a97a8; font-size: 12px; padding: 30px 10px; }
 
   /* Оккупанты в панели свойств */
-  .occ-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-  .occ-row {
-    display: flex; gap: 6px; align-items: center; padding: 6px 8px;
-    background: #f7f9fc; border-radius: 5px; font-size: 12px;
-  }
-  .occ-row .occ-name { flex: 1; font-weight: 600; color: #1a2533; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .occ-row .occ-share { font-size: 11px; color: #7b8a9c; background: #e8eef5; padding: 1px 6px; border-radius: 3px; }
   .occ-row .occ-share.half { background: #fff3e0; color: #e67e22; }
-  .occ-row .occ-rm {
+  .occ-rm {
     width: 22px; height: 22px; border: none; background: #f0dcdc;
     border-radius: 4px; cursor: pointer; color: #b03a3a; font-size: 14px;
     line-height: 1; padding: 0; flex-shrink: 0;
   }
-  .occ-row .occ-rm:hover { background: #e2c0c0; }
-  .occ-cat { font-size: 11px; color: #8a97a8; padding: 0 8px; margin-top: -2px; margin-bottom: 4px; }
+  .occ-rm:hover { background: #e2c0c0; }
+
+  /* Блоки редактирования жильцов */
+  .occ-edit-block {
+    padding: 8px 10px; background: #f7f9fc; border-radius: 6px; margin-bottom: 8px;
+    border: 1px solid #e6ecf3;
+  }
+  .occ-edit-head {
+    display: flex; gap: 6px; align-items: center; margin-bottom: 6px;
+  }
+  .occ-edit-num {
+    font-size: 11px; font-weight: 700; color: #7b8a9c;
+    background: #eef4fb; padding: 2px 6px; border-radius: 3px;
+  }
+  .occ-edit-block label { margin-bottom: 6px; font-size: 12px; }
+  .occ-edit-block input.wide { width: 140px; }
+  .add-occ-btn {
+    width: 100%; padding: 8px; margin-bottom: 8px;
+    border: 1px dashed #a9cdf5; border-radius: 6px; background: #f0f7ff;
+    color: #2a5f9e; cursor: pointer; font-size: 12px; font-family: inherit;
+    font-weight: 500;
+  }
+  .add-occ-btn:hover { background: #e0f0ff; }
 
   .csv-modal {
     position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100;
@@ -313,7 +328,6 @@
   const ROTATE_HANDLE_DIST = 45;
   const PASTE_OFFSET = 30;
 
-  // GitHub — зашито под этот репозиторий
   const GH_OWNER = 'Sh1k1kate';
   const GH_REPO = 'KP_Generator';
   const GH_BRANCH = 'main';
@@ -385,7 +399,7 @@
       delete t.category;
       if (typeof t.angle !== 'number') t.angle = 0;
       if (typeof t.double !== 'boolean') t.double = false;
-      if (typeof t.w !== 'number') t.w = t.double ? 130 : 60;
+      if (typeof t.w !== 'number') t.w = t.double ? 120 : 60;
       if (typeof t.h !== 'number') t.h = 40;
       t.occupants.forEach(o => {
         if (typeof o.share !== 'number' || o.share <= 0) o.share = 1;
@@ -529,32 +543,36 @@
     c.closePath();
   }
 
+  // Двойной стол = один длинный прямоугольник + пунктирная разделительная линия
   function drawTableBody(c, t) {
     c.save();
     c.translate(t.x, t.y);
     c.rotate(t.angle * Math.PI / 180);
 
-    function rect(x, y, w, h) {
-      c.save();
-      c.shadowColor = 'rgba(0,0,0,0.16)';
-      c.shadowBlur = 8; c.shadowOffsetY = 2;
-      rr(c, x, y, w, h, 6);
-      c.fillStyle = '#e3d3ad';
-      c.fill();
-      c.restore();
-      rr(c, x, y, w, h, 6);
-      c.strokeStyle = '#9a8253';
-      c.lineWidth = 2;
-      c.stroke();
-    }
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.16)';
+    c.shadowBlur = 8; c.shadowOffsetY = 2;
+    rr(c, -t.w/2, -t.h/2, t.w, t.h, 6);
+    c.fillStyle = '#e3d3ad';
+    c.fill();
+    c.restore();
+
+    rr(c, -t.w/2, -t.h/2, t.w, t.h, 6);
+    c.strokeStyle = '#9a8253';
+    c.lineWidth = 2;
+    c.stroke();
 
     if (t.double) {
-      const gap = 8, half = (t.w - gap) / 2;
-      rect(-t.w/2, -t.h/2, half, t.h);
-      rect(t.w/2 - half, -t.h/2, half, t.h);
-    } else {
-      rect(-t.w/2, -t.h/2, t.w, t.h);
+      c.beginPath();
+      c.moveTo(0, -t.h/2 + 4);
+      c.lineTo(0, t.h/2 - 4);
+      c.strokeStyle = 'rgba(154,130,83,0.4)';
+      c.lineWidth = 1.5;
+      c.setLineDash([4, 4]);
+      c.stroke();
+      c.setLineDash([]);
     }
+
     c.restore();
   }
 
@@ -588,54 +606,89 @@
     c.restore();
   }
 
-  // Имя (крупно) + категория (мелко, под именем) внутри региона
-  function drawNameInRegion(c, name, category, rx, ry, rw, rh) {
-    const pad = 3;
-    const mw = rw - pad * 2;
-    const mh = rh - pad * 2;
-    if (mw <= 4 || mh <= 4) return;
+  // ---------- Оверлей-рендеринг имён ----------
+  function getTableSlotsLocal(t) {
+    const occ = t.occupants;
+    if (!occ || occ.length === 0) return [];
 
+    const cap = t.double ? 2 : 1;
+    const total = occ.reduce((s, o) => s + o.share, 0);
+    const usedFrac = Math.min(1, total / cap);
+    const usedW = t.w * usedFrac;
+    const usedLeft = -t.w / 2;
+
+    const slots = [];
+    if (occ.length === 1) {
+      slots.push({ x: usedLeft + usedW / 2, y: 0 });
+    } else if (occ.length === 2) {
+      if (t.double) {
+        slots.push({ x: usedLeft + usedW / 4, y: 0 });
+        slots.push({ x: usedLeft + usedW * 3 / 4, y: 0 });
+      } else {
+        slots.push({ x: usedLeft + usedW / 2, y: -t.h / 4 });
+        slots.push({ x: usedLeft + usedW / 2, y: t.h / 4 });
+      }
+    } else {
+      const rowH = t.h / occ.length;
+      for (let i = 0; i < occ.length; i++) {
+        slots.push({ x: usedLeft + usedW / 2, y: -t.h / 2 + rowH * (i + 0.5) });
+      }
+    }
+    return slots;
+  }
+
+  function localToWorld(t, lx, ly) {
+    const a = t.angle * Math.PI / 180;
+    const c = Math.cos(a), s = Math.sin(a);
+    return { x: t.x + lx * c - ly * s, y: t.y + lx * s + ly * c };
+  }
+
+  function drawOverlayText(c, name, category, wx, wy, slotH) {
     const n = (name || '').trim();
     const cat = (category || '').trim();
     if (!n && !cat) return;
 
-    const cx = rx + rw / 2;
     const base = state.fontSize || 14;
+    let nameH = base;
+    let catH = cat ? base * 0.7 : 0;
+    let totalH = nameH + catH;
 
-    function drawText(text, centerY, size, weight, color) {
+    if (slotH && totalH > slotH * 0.95) {
+      const scale = (slotH * 0.95) / totalH;
+      nameH = Math.max(6, Math.floor(nameH * scale));
+      catH = cat ? Math.max(5, Math.floor(catH * scale)) : 0;
+    }
+
+    const maxWidth = 300;
+
+    function drawLine(text, centerY, size, weight, color) {
       c.font = weight + ' ' + size + 'px system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.lineJoin = 'round';
-      c.lineWidth = Math.max(1.5, size * 0.25);
-      c.strokeStyle = 'rgba(255,255,255,0.88)';
-      c.strokeText(text, cx, centerY);
+      c.lineWidth = Math.max(2, size * 0.28);
+      c.strokeStyle = 'rgba(255,255,255,0.92)';
+      c.strokeText(text, wx, centerY);
       c.fillStyle = color;
-      c.fillText(text, cx, centerY);
+      c.fillText(text, wx, centerY);
     }
 
+    c.save();
     if (n && cat) {
-      const nameH = mh * 0.65;
-      const catH = mh * 0.35;
-      const nameY = ry + pad + nameH / 2;
-      const catY = ry + pad + nameH + catH / 2;
-
-      const maxN = Math.max(6, Math.min(base, nameH * 0.9));
-      const rN = fitText(c, n, mw, maxN, Math.max(5, Math.floor(maxN * 0.5)));
-      drawText(rN.text, nameY, rN.size, '700', '#1a2533');
-
-      const maxC = Math.max(4, Math.min(base * 0.62, catH * 0.95));
-      const rC = fitText(c, cat, mw, maxC, Math.max(4, Math.floor(maxC * 0.6)));
-      drawText(rC.text, catY, rC.size, '500', '#6a7a8c');
+      const nameY = wy - catH / 2;
+      const catY = wy + nameH / 2;
+      const rN = fitText(c, n, maxWidth, nameH, Math.max(6, Math.floor(nameH * 0.55)));
+      drawLine(rN.text, nameY, rN.size, '700', '#1a2533');
+      const rC = fitText(c, cat, maxWidth, catH, Math.max(5, Math.floor(catH * 0.65)));
+      drawLine(rC.text, catY, rC.size, '500', '#6a7a8c');
     } else if (n) {
-      const maxN = Math.max(6, Math.min(base, mh * 0.85));
-      const rN = fitText(c, n, mw, maxN, Math.max(5, Math.floor(maxN * 0.5)));
-      drawText(rN.text, ry + rh / 2, rN.size, '700', '#1a2533');
+      const rN = fitText(c, n, maxWidth, nameH, Math.max(6, Math.floor(nameH * 0.55)));
+      drawLine(rN.text, wy, rN.size, '700', '#1a2533');
     } else {
-      const maxC = Math.max(5, Math.min(base * 0.62, mh * 0.85));
-      const rC = fitText(c, cat, mw, maxC, Math.max(4, Math.floor(maxC * 0.6)));
-      drawText(rC.text, ry + rh / 2, rC.size, '500', '#6a7a8c');
+      const rC = fitText(c, cat, maxWidth, catH, Math.max(5, Math.floor(catH * 0.65)));
+      drawLine(rC.text, wy, rC.size, '500', '#6a7a8c');
     }
+    c.restore();
   }
 
   function drawTableContent(c, t) {
@@ -644,45 +697,36 @@
 
     const cap = t.double ? 2 : 1;
     const total = occ.reduce((s, o) => s + o.share, 0);
+    const usedFrac = Math.min(1, total / cap);
 
-    c.save();
-    c.translate(t.x, t.y);
-    c.rotate(t.angle * Math.PI / 180);
-
-    if (total < cap - 0.01) {
-      const empty = cap - total;
-      const emptyFrac = empty / cap;
-      const startX = t.w / 2 - emptyFrac * t.w;
-      drawHalfHatch(c, startX, -t.h / 2 + 2, emptyFrac * t.w - 2, t.h - 4);
-    }
-
-    if (occ.length === 1) {
-      const o = occ[0];
-      if (t.double && o.share >= 1 && o.share < 2) {
-        const half = t.w / 2;
-        drawNameInRegion(c, o.name, o.category, -half, -t.h / 2, half, t.h);
-      } else {
-        drawNameInRegion(c, o.name, o.category, -t.w / 2, -t.h / 2, t.w, t.h);
-      }
-    } else if (occ.length === 2) {
-      if (t.double) {
-        const half = t.w / 2;
-        drawNameInRegion(c, occ[0].name, occ[0].category, -half, -t.h / 2, half, t.h);
-        drawNameInRegion(c, occ[1].name, occ[1].category, 0, -t.h / 2, half, t.h);
-      } else {
-        const halfH = t.h / 2;
-        drawNameInRegion(c, occ[0].name, occ[0].category, -t.w / 2, -halfH, t.w, halfH);
-        drawNameInRegion(c, occ[1].name, occ[1].category, -t.w / 2, 0, t.w, halfH);
-      }
-    } else {
-      const rowH = t.h / occ.length;
-      occ.forEach((o, i) => {
-        drawNameInRegion(c, o.name, o.category, -t.w / 2, -t.h / 2 + i * rowH, t.w, rowH);
-      });
-    }
-
-    if (total < cap - 0.01) {
+    if (usedFrac < 1 - 0.01) {
       c.save();
+      c.translate(t.x, t.y);
+      c.rotate(t.angle * Math.PI / 180);
+      const startX = -t.w / 2 + t.w * usedFrac;
+      drawHalfHatch(c, startX, -t.h / 2 + 2, t.w * (1 - usedFrac) - 2, t.h - 4);
+      c.restore();
+    }
+
+    const slots = getTableSlotsLocal(t);
+    const n = occ.length;
+    let slotH;
+    if (n === 1) slotH = t.h;
+    else if (n === 2 && t.double) slotH = t.h;
+    else if (n === 2 && !t.double) slotH = t.h / 2;
+    else slotH = t.h / n;
+
+    for (let i = 0; i < n; i++) {
+      const slot = slots[i];
+      if (!slot) continue;
+      const wp = localToWorld(t, slot.x, slot.y);
+      drawOverlayText(c, occ[i].name, occ[i].category, wp.x, wp.y, slotH);
+    }
+
+    if (usedFrac < 1 - 0.01) {
+      c.save();
+      c.translate(t.x, t.y);
+      c.rotate(t.angle * Math.PI / 180);
       c.fillStyle = '#e67e22';
       c.font = '700 10px system-ui, sans-serif';
       c.textAlign = 'right';
@@ -690,8 +734,6 @@
       c.fillText('½', t.w / 2 - 4, -t.h / 2 + 3);
       c.restore();
     }
-
-    c.restore();
   }
 
   function drawTableSelection(c, t) {
@@ -795,9 +837,7 @@
     for (const t of state.tables) drawTableContent(c, t);
   }
 
-  f  function drawPrintPreview(c) {
-    // При экспорте помещение масштабируется ровно под весь лист A4,
-    // поэтому границы листа совпадают с границами помещения.
+  function drawPrintPreview(c) {
     c.save();
     c.strokeStyle = '#c0392b';
     c.lineWidth = 3;
@@ -1143,29 +1183,43 @@
   function singleTableSection(t) {
     let html = '<div class="sec"><h3>Стол' + (t.double ? ' (двойной)' : '') + '</h3>';
 
-    if (t.occupants.length > 0) {
-      html += '<div class="occ-list">';
+    const cap = t.double ? 2 : 1;
+    const used = t.occupants.reduce((s, o) => s + o.share, 0);
+    const free = cap - used;
+    const canRebalance = !t.double && t.occupants.length === 1 && t.occupants[0].share >= 1;
+
+    if (t.occupants.length === 0) {
+      html += '<div class="hint" style="margin-bottom:10px">Пусто. Впишите имя или назначьте из вкладки «Участники».</div>';
+      html += '<div class="occ-edit-block" data-occ="0">' +
+        '<label>Имя <input type="text" id="tName0" class="wide" placeholder="Имя гостя..."></label>' +
+        '<label>Категория <input type="text" id="tCat0" class="wide" placeholder="категория"></label>' +
+        '</div>';
+    } else {
       for (let i = 0; i < t.occupants.length; i++) {
         const o = t.occupants[i];
         const shareStr = o.share === 1 ? '1 стол' : o.share === 0.5 ? '½ стола' : o.share + ' ст.';
-        html += '<div class="occ-row">' +
-          '<span class="occ-name" title="' + escapeAttr(o.name) + '">' + escapeAttr(o.name) + '</span>' +
-          '<span class="occ-share' + (o.share < 1 ? ' half' : '') + '">' + shareStr + '</span>' +
-          '<button class="occ-rm" data-rm-occ="' + i + '" title="Убрать">×</button>' +
+        html += '<div class="occ-edit-block" data-occ="' + i + '">' +
+          '<div class="occ-edit-head">' +
+            '<span class="occ-edit-num">#' + (i + 1) + '</span>' +
+            '<span class="occ-share' + (o.share < 1 ? ' half' : '') + '">' + shareStr + '</span>' +
+            '<button class="occ-rm" data-rm-occ="' + i + '" title="Убрать" style="margin-left:auto">×</button>' +
+          '</div>' +
+          '<label>Имя <input type="text" id="tName' + i + '" class="wide" value="' + escapeAttr(o.name || '') + '"></label>' +
+          '<label>Категория <input type="text" id="tCat' + i + '" class="wide" value="' + escapeAttr(o.category || '') + '"></label>' +
           '</div>';
-        if (o.category) html += '<div class="occ-cat">' + escapeAttr(o.category) + '</div>';
       }
-      html += '</div>';
-    } else {
-      html += '<div class="hint" style="margin-bottom:10px">Пусто. Впишите имя или назначьте из вкладки «Участники».</div>';
     }
 
-    html += '<label>Имя <input type="text" id="tName" class="wide" value="' + escapeAttr(t.occupants[0] ? t.occupants[0].name : '') + '"></label>' +
-      '<label>Категория <input type="text" id="tCat" class="wide" value="' + escapeAttr(t.occupants[0] ? t.occupants[0].category : '') + '"></label>' +
-      '<label>Ширина <input type="number" id="tW" value="' + t.w + '" step="10" min="20"></label>' +
+    if (free >= 0.5 - 0.01) {
+      html += '<button class="add-occ-btn" id="addOccBtn">＋ Добавить жильца</button>';
+    } else if (canRebalance) {
+      html += '<button class="add-occ-btn" id="splitOccBtn">⫼ Разделить стол на 2 (½ + ½)</button>';
+    }
+
+    html += '<label>Ширина <input type="number" id="tW" value="' + t.w + '" step="10" min="20"></label>' +
       '<label>Высота <input type="number" id="tH" value="' + t.h + '" step="10" min="20"></label>' +
       '<label>Угол <input type="number" id="tA" value="' + Math.round(t.angle) + '" step="1"></label>' +
-      '<label class="chk"><input type="checkbox" id="tD"' + (t.double ? ' checked' : '') + '> Двойной стол</label>' +
+      '<label class="chk"><input type="checkbox" id="tD"' + (t.double ? ' checked' : '') + '> Двойной стол (×2 длина)</label>' +
       '</div>' +
       '<div class="sec"><button class="del-btn" id="delSel">Удалить стол</button></div>';
     return html;
@@ -1221,44 +1275,42 @@
     if (nT === 1 && nW === 0) {
       const t = getTable([...selection.tables][0]);
       if (t) {
-        const tName = document.getElementById('tName');
-        const tCat = document.getElementById('tCat');
-        const tW = document.getElementById('tW');
-        const tH = document.getElementById('tH');
-        const tA = document.getElementById('tA');
-        const tD = document.getElementById('tD');
+        const maxFields = Math.max(t.occupants.length, 1);
 
-        if (tName) {
-          tName.addEventListener('input', () => {
-            if (t.occupants.length === 0) {
-              t.occupants.push({ name: tName.value, category: tCat ? tCat.value : '', share: 1, pid: null });
-            } else {
-              t.occupants[0].name = tName.value;
-            }
-            render();
-          });
-          tName.addEventListener('change', () => pushHistory());
+        function ensureOccupant(idx) {
+          while (t.occupants.length <= idx) {
+            const cap = t.double ? 2 : 1;
+            const used = t.occupants.reduce((s, o) => s + o.share, 0);
+            const free = cap - used;
+            if (free < 0.5 - 0.01) break;
+            let share = Math.min(1, free);
+            share = Math.round(share * 2) / 2;
+            if (share < 0.5) share = 0.5;
+            t.occupants.push({ name: '', category: '', share: share, pid: null });
+          }
         }
-        if (tCat) {
-          tCat.addEventListener('input', () => {
-            if (t.occupants.length === 0) {
-              t.occupants.push({ name: tName ? tName.value : '', category: tCat.value, share: 1, pid: null });
-            } else {
-              t.occupants[0].category = tCat.value;
-            }
-            render();
-          });
-          tCat.addEventListener('change', () => pushHistory());
+
+        for (let i = 0; i < maxFields; i++) {
+          const nameEl = document.getElementById('tName' + i);
+          const catEl = document.getElementById('tCat' + i);
+
+          if (nameEl) {
+            nameEl.addEventListener('input', () => {
+              ensureOccupant(i);
+              if (t.occupants[i]) t.occupants[i].name = nameEl.value;
+              render();
+            });
+            nameEl.addEventListener('change', () => pushHistory());
+          }
+          if (catEl) {
+            catEl.addEventListener('input', () => {
+              ensureOccupant(i);
+              if (t.occupants[i]) t.occupants[i].category = catEl.value;
+              render();
+            });
+            catEl.addEventListener('change', () => pushHistory());
+          }
         }
-        if (tW) tW.addEventListener('change', () => { t.w = Math.max(20, +tW.value || 20); pushHistory(); render(); });
-        if (tH) tH.addEventListener('change', () => { t.h = Math.max(20, +tH.value || 20); pushHistory(); render(); });
-        if (tA) tA.addEventListener('change', () => { t.angle = +tA.value || 0; pushHistory(); render(); });
-        if (tD) tD.addEventListener('change', () => {
-          t.double = tD.checked;
-          if (t.double && t.w < 100) t.w = 130;
-          if (!t.double && t.w > 100) t.w = 60;
-          pushHistory(); render(); renderPropsPanel();
-        });
 
         panelBody.querySelectorAll('[data-rm-occ]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -1266,6 +1318,71 @@
             t.occupants.splice(idx, 1);
             pushHistory(); render(); renderPropsPanel();
           });
+        });
+
+        const addBtn = document.getElementById('addOccBtn');
+        if (addBtn) {
+          addBtn.addEventListener('click', () => {
+            const cap = t.double ? 2 : 1;
+            const used = t.occupants.reduce((s, o) => s + o.share, 0);
+            const free = cap - used;
+            if (free < 0.5 - 0.01) return;
+            let share = Math.min(1, free);
+            share = Math.round(share * 2) / 2;
+            if (share < 0.5) share = 0.5;
+            t.occupants.push({ name: '', category: '', share: share, pid: null });
+            pushHistory(); render(); renderPropsPanel();
+            setTimeout(() => {
+              const el = document.getElementById('tName' + (t.occupants.length - 1));
+              if (el) el.focus();
+            }, 0);
+          });
+        }
+
+        const splitBtn = document.getElementById('splitOccBtn');
+        if (splitBtn) {
+          splitBtn.addEventListener('click', () => {
+            if (!t.double && t.occupants.length === 1 && t.occupants[0].share >= 1) {
+              t.occupants[0].share = 0.5;
+              t.occupants.push({ name: '', category: '', share: 0.5, pid: null });
+              pushHistory(); render(); renderPropsPanel();
+              setTimeout(() => {
+                const el = document.getElementById('tName1');
+                if (el) el.focus();
+              }, 0);
+            }
+          });
+        }
+
+        const tW = document.getElementById('tW');
+        const tH = document.getElementById('tH');
+        const tA = document.getElementById('tA');
+        const tD = document.getElementById('tD');
+
+        if (tW) tW.addEventListener('change', () => { t.w = Math.max(20, +tW.value || 20); pushHistory(); render(); });
+        if (tH) tH.addEventListener('change', () => { t.h = Math.max(20, +tH.value || 20); pushHistory(); render(); });
+        if (tA) tA.addEventListener('change', () => { t.angle = +tA.value || 0; pushHistory(); render(); });
+
+        if (tD) tD.addEventListener('change', () => {
+          const wasDouble = t.double;
+          const newDouble = tD.checked;
+
+          if (newDouble && !wasDouble) {
+            t.w = Math.max(20, t.w * 2);
+            t.double = true;
+          } else if (!newDouble && wasDouble) {
+            const total = t.occupants.reduce((s, o) => s + o.share, 0);
+            if (total > 1 + 0.01) {
+              alert('Нельзя превратить в обычный стол: суммарная доля жильцов ' + total.toFixed(1) +
+                ' (максимум для обычного стола = 1).\nУберите лишних или переназначьте.');
+              tD.checked = true;
+              return;
+            }
+            t.w = Math.max(20, Math.round(t.w / 2));
+            t.double = false;
+          }
+
+          pushHistory(); render(); renderPropsPanel();
         });
       }
     }
@@ -1299,7 +1416,18 @@
         mD.indeterminate = anyD && !allD;
         mD.checked = allD;
         mD.addEventListener('change', () => {
-          tables.forEach(t => t.double = mD.checked);
+          const newDouble = mD.checked;
+          tables.forEach(t => {
+            if (newDouble && !t.double) {
+              t.w = t.w * 2; t.double = true;
+            } else if (!newDouble && t.double) {
+              const total = t.occupants.reduce((s, o) => s + o.share, 0);
+              if (total <= 1 + 0.01) {
+                t.w = Math.max(20, Math.round(t.w / 2));
+                t.double = false;
+              }
+            }
+          });
           pushHistory(); render(); renderPropsPanel();
         });
       }
@@ -1456,7 +1584,7 @@
   // ---------- Действия ----------
   function addTable(isDouble) {
     if (state.tables.length >= MAX_TABLES) { alert('Достигнут лимит ' + MAX_TABLES + ' столов.'); return; }
-    const w = isDouble ? 130 : 60, h = 40;
+    const w = isDouble ? 120 : 60, h = 40;
     const spot = findFreeSpot(w, h);
     const t = { id: uid(), x: spot.x, y: spot.y, w, h, angle: 0, double: !!isDouble, occupants: [] };
     state.tables.push(t);
@@ -1841,7 +1969,7 @@
     inp.click();
   });
 
-   // ---------- Экспорт PNG ----------
+  // ---------- Экспорт PNG (без белых полей, 2480×3508 @ 300 DPI) ----------
   function exportPNG() {
     const off = document.createElement('canvas');
     off.width = A4_EXPORT_W;
@@ -1851,7 +1979,6 @@
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, A4_EXPORT_W, A4_EXPORT_H);
 
-    // Масштабируем помещение ровно под весь лист A4 — без белых полей
     const scaleX = A4_EXPORT_W / state.room.w;
     const scaleY = A4_EXPORT_H / state.room.h;
 
@@ -1863,7 +1990,6 @@
 
     drawAllContent(octx);
 
-    // Рамка помещения чуть внутри края, чтобы не обрезалась
     const lw = 3 / Math.min(scaleX, scaleY);
     octx.strokeStyle = '#555';
     octx.lineWidth = lw;
@@ -1883,6 +2009,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     }, 'image/png');
   }
+  document.getElementById('btnExportPNG').addEventListener('click', exportPNG);
 
   // ---------- Проекты ----------
   function renderProjectBar() {
@@ -1968,7 +2095,6 @@
   }
   function encPath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
 
-  // Конфиг GitHub: owner/repo/branch/path зашиты, из localStorage берём только токен
   function getGithubToken() {
     try {
       const raw = localStorage.getItem(GH_KEY);
