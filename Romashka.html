@@ -618,48 +618,44 @@
     return { x: t.x + lx * c - ly * s, y: t.y + lx * s + ly * c };
   }
 
-  // Одна строка текста с белой обводкой (для читаемости на любом фоне и в Ч/Б печати).
-  // Цвета: чистый чёрный и тёмно-серый — оба отлично читаются в ч/б.
+  // Одна строка текста с белой обводкой (читается на любом фоне и в Ч/Б печати,
+  // в т.ч. когда два лейбла накладываются друг на друга).
   function drawTextLine(c, text, x, y, size, weight, color) {
     c.font = weight + ' ' + size + 'px system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
-    c.lineWidth = Math.max(2, size * 0.28);
+    c.lineWidth = Math.max(3, size * 0.45);
     c.strokeStyle = 'rgba(255,255,255,0.95)';
     c.strokeText(text, x, y);
     c.fillStyle = color;
     c.fillText(text, x, y);
   }
 
-  // Рисует блок «имя + категория» с нижней границей bottomY, по центру cx.
-  // Возвращает фактическую высоту блока.
-  function drawLabelBlock(c, name, category, cx, bottomY, nameSize, catSize) {
-    const n = (name || '').trim();
-    const cat = (category || '').trim();
-    if (!n && !cat) return 0;
-
-    const lineGap = 3;
+  // Лейбл жильца — «имя» сверху, «категория» снизу, по центру (cx, cy).
+  // Никакой обрезки, никакого уменьшения — полный размер.
+  function drawOccupantLabel(c, occ, cx, cy, nameSize, catSize) {
+    const n = (occ.name || '').trim();
+    const cat = (occ.category || '').trim();
+    if (!n && !cat) return;
 
     if (n && !cat) {
-      drawTextLine(c, n, cx, bottomY - nameSize / 2, nameSize, '700', '#000000');
-      return nameSize;
+      drawTextLine(c, n, cx, cy, nameSize, '700', '#000000');
+    } else if (!n && cat) {
+      drawTextLine(c, cat, cx, cy, catSize, '500', '#404040');
+    } else {
+      const gap = 2;
+      const totalH = nameSize + gap + catSize;
+      const nameY = cy - totalH / 2 + nameSize / 2;
+      const catY = nameY + nameSize / 2 + gap + catSize / 2;
+      drawTextLine(c, n, cx, nameY, nameSize, '700', '#000000');
+      drawTextLine(c, cat, cx, catY, catSize, '500', '#404040');
     }
-    if (!n && cat) {
-      drawTextLine(c, cat, cx, bottomY - catSize / 2, catSize, '500', '#404040');
-      return catSize;
-    }
-    // Имя сверху, категория снизу (ближе к столу)
-    const totalH = nameSize + lineGap + catSize;
-    const nameY = bottomY - catSize - lineGap - nameSize / 2;
-    const catY = bottomY - catSize / 2;
-    drawTextLine(c, n, cx, nameY, nameSize, '700', '#000000');
-    drawTextLine(c, cat, cx, catY, catSize, '500', '#404040');
-    return totalH;
   }
 
-  // Лейблы имён — НАД столом (в мировых координатах, не поворачиваются).
-  // Без обрезки, без уменьшения шрифта.
+  // Имена — ПОВЕРХ стола (оверлей на поверхности), горизонтально, в мировых координатах.
+  // 1 жилец → центр стола. 2 → центр левой/правой половины.
+  // 3+ → столбиком по центру стола (слоты из getTableSlotsLocal).
   function drawTableContent(c, t) {
     const occ = t.occupants;
     if (!occ || occ.length === 0) return;
@@ -668,7 +664,6 @@
     const total = occ.reduce((s, o) => s + o.share, 0);
     const usedFrac = Math.min(1, total / cap);
 
-    // Штриховка пустой части (в локальных координатах стола)
     if (usedFrac < 1 - 0.01) {
       c.save();
       c.translate(t.x, t.y);
@@ -678,40 +673,17 @@
       c.restore();
     }
 
-    // Позиции для лейблов: мировые x-координаты слотов
     const slots = getTableSlotsLocal(t);
-    const worldSlots = slots.map(s => localToWorld(t, s.x, s.y));
-    const n = occ.length;
-
-    // Верхняя граница bbox стола — над ней ставим лейблы
-    const bbox = tableBBox(t);
-    const topY = bbox.y;
-
     const base = state.fontSize || 14;
     const catSize = Math.max(6, Math.floor(base * 0.65));
-    const blockGap = 4;
 
-    // X-позиция для каждого лейбла:
-    //   1 жилец — центр стола
-    //   2 жильца — центры половин (левая/правая)
-    //   3+ — центр стола (столбиком, чтобы не разъезжались)
-    let labelXs;
-    if (n === 1) {
-      labelXs = [t.x];
-    } else if (n === 2) {
-      labelXs = [worldSlots[0].x, worldSlots[1].x];
-    } else {
-      labelXs = new Array(n).fill(t.x);
+    for (let i = 0; i < occ.length; i++) {
+      const slot = slots[i];
+      if (!slot) continue;
+      const wp = localToWorld(t, slot.x, slot.y);
+      drawOccupantLabel(c, occ[i], wp.x, wp.y, base, catSize);
     }
 
-    // Стопка лейблов сверху вниз: i=0 ближе к столу, i=1 выше и т.д.
-    let cursorY = topY - blockGap;
-    for (let i = 0; i < n; i++) {
-      const h = drawLabelBlock(c, occ[i].name, occ[i].category, labelXs[i], cursorY, base, catSize);
-      cursorY -= h + blockGap;
-    }
-
-    // Бейдж "½" в локальных координатах стола
     if (usedFrac < 1 - 0.01) {
       c.save();
       c.translate(t.x, t.y);
@@ -1026,7 +998,6 @@
     renderPanel();
   }
 
-  // ---------- Назначение ----------
   function startAssign(pid) {
     const p = getParticipant(pid);
     if (!p) return;
@@ -1150,7 +1121,7 @@
         '• Вкладка <b>«Участники»</b> — загрузить список и назначать столы.<br>' +
         '• <span class="kbd">Ctrl+C</span>/<span class="kbd">Ctrl+V</span> — копировать/вставить.<br>' +
         '• <span class="kbd">Ctrl+A</span> — выделить всё, <span class="kbd">Delete</span> — удалить.<br>' +
-        '• Имена рисуются <b>над столом</b> и не обрезаются.' +
+        '• Имена рисуются <b>поверх стола</b> и не обрезаются.' +
         '</div></div>';
     } else if (nT === 1 && nW === 0) {
       const t = getTable([...selection.tables][0]);
@@ -1715,7 +1686,6 @@
     };
   }
 
-  // ---------- Указатель ----------
   function onDown(e) {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -1864,7 +1834,6 @@
     }
   });
 
-  // ---------- Клавиатура ----------
   window.addEventListener('keydown', e => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -1901,7 +1870,6 @@
     }
   });
 
-  // ---------- Тулбар ----------
   document.getElementById('btnSelect').addEventListener('click', () => setTool('select'));
   document.getElementById('btnWall').addEventListener('click', () => setTool('wall'));
   document.getElementById('btnAdd').addEventListener('click', () => addTable(false));
@@ -1957,7 +1925,6 @@
     inp.click();
   });
 
-  // ---------- Экспорт PNG (без белых полей, 2480×3508 @ 300 DPI) ----------
   function exportPNG() {
     const off = document.createElement('canvas');
     off.width = A4_EXPORT_W;
@@ -1999,7 +1966,6 @@
   }
   document.getElementById('btnExportPNG').addEventListener('click', exportPNG);
 
-  // ---------- Проекты ----------
   function renderProjectBar() {
     layoutSelect.innerHTML = '';
     for (const id in projects.layouts) {
@@ -2302,7 +2268,6 @@
   document.getElementById('btnLoadRepo').addEventListener('click', loadFromGithub);
   document.getElementById('btnSaveRepo').addEventListener('click', saveToGithub);
 
-  // ---------- Старт ----------
   async function init() {
     projects = loadProjects();
     state = projects.layouts[projects.currentId].data;
