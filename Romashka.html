@@ -621,10 +621,12 @@
     if (occ.length === 1) {
       slots.push({ x: usedLeft + usedW / 2, y: 0 });
     } else if (occ.length === 2) {
-      if (t.double) {
+      if (t.double && total > 1 + 0.01) {
+        // двойной стол, заняты обе половины (1 + 1) — рядом по горизонтали
         slots.push({ x: usedLeft + usedW / 4, y: 0 });
         slots.push({ x: usedLeft + usedW * 3 / 4, y: 0 });
       } else {
+        // обычный стол или две половины внутри одной половины двойного — столбиком
         slots.push({ x: usedLeft + usedW / 2, y: -t.h / 4 });
         slots.push({ x: usedLeft + usedW / 2, y: t.h / 4 });
       }
@@ -643,7 +645,9 @@
     return { x: t.x + lx * c - ly * s, y: t.y + lx * s + ly * c };
   }
 
-  function drawOverlayText(c, name, category, wx, wy, slotH) {
+  // maxWidth ограничивает ширину строки (для двух жильцов рядом на двойном столе).
+  // По умолчанию 300 px — текст может выходить за границы стола.
+  function drawOverlayText(c, name, category, wx, wy, slotH, maxWidth) {
     const n = (name || '').trim();
     const cat = (category || '').trim();
     if (!n && !cat) return;
@@ -659,7 +663,7 @@
       catH = cat ? Math.max(5, Math.floor(catH * scale)) : 0;
     }
 
-    const maxWidth = 300;
+    const mw = Math.max(24, maxWidth || 300);
 
     function drawLine(text, centerY, size, weight, color) {
       c.font = weight + ' ' + size + 'px system-ui, sans-serif';
@@ -677,15 +681,15 @@
     if (n && cat) {
       const nameY = wy - catH / 2;
       const catY = wy + nameH / 2;
-      const rN = fitText(c, n, maxWidth, nameH, Math.max(6, Math.floor(nameH * 0.55)));
+      const rN = fitText(c, n, mw, nameH, Math.max(6, Math.floor(nameH * 0.55)));
       drawLine(rN.text, nameY, rN.size, '700', '#1a2533');
-      const rC = fitText(c, cat, maxWidth, catH, Math.max(5, Math.floor(catH * 0.65)));
+      const rC = fitText(c, cat, mw, catH, Math.max(5, Math.floor(catH * 0.65)));
       drawLine(rC.text, catY, rC.size, '500', '#6a7a8c');
     } else if (n) {
-      const rN = fitText(c, n, maxWidth, nameH, Math.max(6, Math.floor(nameH * 0.55)));
+      const rN = fitText(c, n, mw, nameH, Math.max(6, Math.floor(nameH * 0.55)));
       drawLine(rN.text, wy, rN.size, '700', '#1a2533');
     } else {
-      const rC = fitText(c, cat, maxWidth, catH, Math.max(5, Math.floor(catH * 0.65)));
+      const rC = fitText(c, cat, mw, catH, Math.max(5, Math.floor(catH * 0.65)));
       drawLine(rC.text, wy, rC.size, '500', '#6a7a8c');
     }
     c.restore();
@@ -710,17 +714,31 @@
 
     const slots = getTableSlotsLocal(t);
     const n = occ.length;
+
     let slotH;
-    if (n === 1) slotH = t.h;
-    else if (n === 2 && t.double) slotH = t.h;
-    else if (n === 2 && !t.double) slotH = t.h / 2;
-    else slotH = t.h / n;
+    let maxWidths;
+    if (n === 1) {
+      slotH = t.h;
+      maxWidths = [300];
+    } else if (n === 2 && t.double && total > 1 + 0.01) {
+      // два жильца рядом на двойном столе — ограничиваем ширину половиной
+      slotH = t.h;
+      const dx = Math.abs(slots[1].x - slots[0].x);
+      const w = Math.max(24, dx - 2);
+      maxWidths = [w, w];
+    } else if (n === 2) {
+      slotH = t.h / 2;
+      maxWidths = [300, 300];
+    } else {
+      slotH = t.h / n;
+      maxWidths = new Array(n).fill(300);
+    }
 
     for (let i = 0; i < n; i++) {
       const slot = slots[i];
       if (!slot) continue;
       const wp = localToWorld(t, slot.x, slot.y);
-      drawOverlayText(c, occ[i].name, occ[i].category, wp.x, wp.y, slotH);
+      drawOverlayText(c, occ[i].name, occ[i].category, wp.x, wp.y, slotH, maxWidths[i] || 300);
     }
 
     if (usedFrac < 1 - 0.01) {
